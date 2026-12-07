@@ -1,0 +1,28 @@
+# Bazel output symlinks live at the workspace root; anchored so real files named bazel-* survive.
+/bazel-*
+user.bazelrc
+.ijwb
+.aswb
+.bazelbsp
+.idea
+
+# Language toolchains (stack not yet chosen)
+/target/
+node_modules/
+
+# OS / editor
+.DS_Store
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.age.key
+.gh_token*
+*.nsec
+
+# Keep project docs tracked (a user-level ignore may exclude these names)
+!thoughts
+!AGENTS.md
+!AGENTS.compressed.md
+!CLAUDE.md
