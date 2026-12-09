@@ -22,8 +22,9 @@ phase=research+planning, no code; brief's first tasks=GitHub issues #1–#4; imp
 decisions: architecture plan(#4) creates roadmap in thoughts/shared/plans/ w/ decision register(D-n), open questions(O-n), risks(R-n); record decisions there from then on
 
 §BUILD
-no build yet; stack undecided(#4 research proposes, operator decides)
-any stack→Bazel bzlmod only(no WORKSPACE); `bazel test //...`=green gate locally+CI, as in peer geekinasuit repos; skeleton+CI land in FIRST impl PR, not before
+any stack→Bazel bzlmod only(no WORKSPACE); `bazel test //...`=green gate, locally+CI(.github/workflows/ci.yml)
+one test: `bazel test //tools/docs:agent_docs_test`=enforces agent-doc rules in §WORK(compressed siblings; CLAUDE.md identical to AGENTS.md)
+no app code yet; stack undecided(#4 research proposes, operator decides)
 
 §INVARIANTS [from brief Constraints+Note+First tasks 3; each becomes test-held as implemented]
 interop is the point: read+write NIP-34 kind:1621 issues + kinds 1630–1633 status events as buzz does; buzz CLI vs Desktop differ in places(block/buzz#8339)→#2 pins shapes+differences, match its findings; NEVER invent a private issue kind

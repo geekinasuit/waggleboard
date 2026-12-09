@@ -1,0 +1,13 @@
+# The agent docs that //tools/docs checks. CLAUDE.md is a symlink to AGENTS.md.
+filegroup(
+    name = "agent_docs",
+    srcs = [
+        "AGENTS.compressed.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+    ] + glob(
+        ["thoughts/shared/**/*.md"],
+        allow_empty = True,
+    ),
+    visibility = ["//tools/docs:__pkg__"],
+)

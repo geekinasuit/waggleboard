@@ -1,0 +1,4 @@
+test --test_output=errors
+
+# Per-user local overrides (gitignored). An absent file is fine.
+try-import %workspace%/user.bazelrc
