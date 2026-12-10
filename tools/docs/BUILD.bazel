@@ -1,0 +1,19 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# Runs the check over this repo's own docs, from the runfiles root.
+sh_test(
+    name = "agent_docs_test",
+    size = "small",
+    srcs = ["check_agent_docs.sh"],
+    args = ["."],
+    data = ["//:agent_docs"],
+)
+
+# Runs the check over good and bad fixture trees.
+sh_test(
+    name = "check_agent_docs_test",
+    size = "small",
+    srcs = ["check_agent_docs_test.sh"],
+    args = ["$(rootpath check_agent_docs.sh)"],
+    data = ["check_agent_docs.sh"],
+)

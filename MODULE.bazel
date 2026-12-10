@@ -1,0 +1,7 @@
+module(
+    name = "waggleboard",
+    version = "0.0.1",
+)
+
+# Only what the docs checks need. Language rules arrive with the stack decision (#4).
+bazel_dep(name = "rules_shell", version = "0.10.0")

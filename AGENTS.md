@@ -47,11 +47,12 @@ edits, parent/child and blocked-by relationships, workflow states, and board ord
 
 ## Build and test
 
-- No build exists yet. The stack is undecided; the research (#4) proposes it and the operator
-  decides.
-- Whatever the stack, the build is **Bazel, bzlmod only** (no `WORKSPACE`), with
-  `bazel test //...` as the green gate locally and in CI, as in peer geekinasuit repos. Set up the
-  skeleton and CI in the first implementation PR, not before.
+- **Bazel, bzlmod only** (no `WORKSPACE`), whatever the stack. `bazel test //...` is the green
+  gate, locally and in CI (`.github/workflows/ci.yml`).
+- Run one test: `bazel test //tools/docs:agent_docs_test`. That one enforces the agent-doc rules
+  below (compressed siblings; `CLAUDE.md` identical to `AGENTS.md`).
+- There is no application code yet. The stack is undecided; the research (#4) proposes it and the
+  operator decides.
 
 ## Invariants worth knowing before you change things
 
