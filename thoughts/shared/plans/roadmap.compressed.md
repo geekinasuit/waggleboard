@@ -1,0 +1,42 @@
+<!--COMPRESSED v1; source:roadmap.md-->
+§META
+living doc; started by 2026-12-11-architecture.md(#4); any PR that settles a decision|answers a question|changes a risk updates this file in SAME PR
+
+§MILESTONES(each=demoable increment w/ own ticket + DoD)
+| # | Milestone | Depends on | Status |
+|---|---|---|---|
+| M1 | read-only board of one repo, on user's machine | D-4 D-5 D-6 O-1 | planned |
+| M2 | schema's relay tests, on a relay operator approves | M1's relay access; relay w/ private-repo hiding(O-7) | planned |
+| M3 | change state from board: drag card, publish status | M2 | planned |
+| M4 | links+edits: parent, blocked-by, title, body, labels; "what can I pick up" | M3 | planned |
+| M5 | agent access: CLI commands|agent tool over same API | M4 O-4 | planned |
+| M6 | manual card order | M2's test 6 | planned |
+| M7 | hosting, Buzz plugin, tickets backend | O-2 O-3 O-5 | questions only |
+
+§DECISIONS
+| ID | Decision | Status | Where |
+|---|---|---|---|
+| D-1 | additions live on Buzz relay | accepted 2026-12-11 | event schema, A |
+| D-2 | links+edits=kind 1619 revs; status events if Buzz starts refusing 1619 | accepted 2026-12-11 | event schema, B |
+| D-3 | closing blocker as 1632 unblocks dependents | accepted 2026-12-11 | event schema, C |
+| D-4 | runs on user's machine first | proposed | architecture D-4 |
+| D-5 | Kotlin/JVM reusing agents-oss Nostr code; HTML from server | proposed | architecture D-5 |
+| D-6 | local process logs in+publishes by pairing w/ Buzz app | proposed | architecture D-6 |
+
+§OPEN
+O-1 which Buzz client does operator run + when can it pair w/ our relay? provider only in new Buzz app(block/buzz-app); app saves only wss://|https:// communities(src/features/communities/destination.ts); pairing refuses a relay not saved as community(credential_service/pairing.rs); our relay=ws://, TLS designed not enabled(infra docs/buzz-relay-admin.md)→pairing needs TLS on our relay at SAME host+port buzz.geekinasuit.com:3000(other address→new empty community); app vs our relay's Buzz 2026-09-19 also unknown; until both settled M1 uses operator's own key
+O-2 hosting: shared hosted board wanted? where? bigboi short of memory(INFRA-133); needs own relay member key; can read every repo on our relay
+O-3 geekinasuit tickets on waggleboard: ticket tool backends need compare-and-swap version per write; relay can't enforce(=GitHub, advisory); after M4 if at all
+O-4 agents sign as themselves→state changes ignored unless maintainers; make them maintainers|add schema rule trusting agents of trusted owners(Buzz NIP-OA `auth` tag; other clients won't follow)
+O-5 Buzz app plugin: board inside Buzz; plugin API=preview, not sandboxed, read-only; app stops showing an issue at 500 related events incl our revs
+O-6 channel-limited credentials: schema tests include one; at both revisions every NIP-42 login gets every scope(buzz-auth/src/lib.rs)→test probably moot; other paths issuing narrower tokens unchecked
+O-7 which relay runs M2? schema test 2 needs private-repo hiding, absent in our relay's Buzz 2026-09-19(arrived 2026-12-09); upgrade geekinasuit relay(infra change)|throwaway relay at newer Buzz
+
+§RISKS
+R-1 schema checked vs Buzz Dec, our relay runs Sept; 1619 accepted in both; rest rechecked in M2
+R-2 Buzz may refuse 1619 later→status events(D-2)
+R-3 provider young: desktop-only, no Windows; spec lets it ask user about sensitive kinds, app refuses w/o asking
+R-4 agents-oss Bazel 8.4.2 + rules_kotlin 2.1.9 vs our Bazel 9.1.0→M1's first PR finds out; its relay login also needs a signer interface before using Buzz app's signing
+R-5 CI can't reach relay→real-relay tests manual
+R-6 Buzz issue work stopped upstream; new app only reads issues→waggleboard=main way to change them; Buzz may change underneath
+R-7 no private-repo hiding on our relay→every member reads every repo's issues until upgrade + M2's private-repo test can't run there(O-7)
