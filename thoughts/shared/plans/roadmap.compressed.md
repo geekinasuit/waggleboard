@@ -22,6 +22,7 @@ living doc; started by 2026-12-11-architecture.md(#4); any PR that settles a dec
 | D-4 | runs on user's machine first | accepted 2026-12-13 | architecture D-4 |
 | D-5 | Kotlin/JVM reusing agents-oss Nostr code; HTML from server | accepted 2026-12-13 | architecture D-5 |
 | D-6 | local process logs in+publishes by pairing w/ Buzz app; operator's own key until ourrelay has TLS(O-1) | accepted 2026-12-13 | architecture D-6 |
+| D-7 | Bazel 8.4.2 as in agents-oss, until agents-oss+its rules build on Bazel 9 | accepted 2026-12-15 | R-4; #11 |
 
 §OPEN
 O-1 which Buzz client does operator run + when can it pair w/ our relay? provider only in new Buzz app(block/buzz-app); app saves only wss://|https:// communities(src/features/communities/destination.ts); pairing refuses a relay not saved as community(credential_service/pairing.rs); our relay=ws://, TLS designed not enabled(infra docs/buzz-relay-admin.md)→pairing needs TLS on our relay at SAME host+port buzz.geekinasuit.com:3000(other address→new empty community); app vs our relay's Buzz 2026-09-19 also unknown; until both settled M1 uses operator's own key
@@ -36,7 +37,7 @@ O-7 which relay runs M2? schema test 2 needs private-repo hiding, absent in our 
 R-1 schema checked vs Buzz Dec, our relay runs Sept; 1619 accepted in both; rest rechecked in M2
 R-2 Buzz may refuse 1619 later→status events(D-2)
 R-3 provider young: desktop-only, no Windows; spec lets it ask user about sensitive kinds, app refuses w/o asking
-R-4 agents-oss Bazel 8.4.2 + rules_kotlin 2.1.9 vs our Bazel 9.1.0→M1's first PR finds out; its relay login also needs a signer interface before using Buzz app's signing
+R-4 agents-oss versions differ from ours; partly settled: M1's first PR found agents-oss dep doesn't build on Bazel 9.1.0, 2 reasons: rules_android 0.6.4(pulled in by rules_kotlin+rules_jvm_external) needs a repo Bazel 9 removed; w/ newer rules_android, agents-oss's own build fails(uses native `java_test`, dropped in Bazel 9)→waggleboard uses agents-oss's Bazel 8.4.2(D-7); still open: its relay login needs a signer interface before using Buzz app's signing
 R-5 CI can't reach relay→real-relay tests manual
 R-6 Buzz issue work stopped upstream; new app only reads issues→waggleboard=main way to change them; Buzz may change underneath
 R-7 no private-repo hiding on our relay→every member reads every repo's issues until upgrade + M2's private-repo test can't run there(O-7)

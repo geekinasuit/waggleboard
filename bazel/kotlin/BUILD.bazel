@@ -1,0 +1,24 @@
+load("@rules_kotlin//kotlin:core.bzl", "define_kt_toolchain")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_test")
+
+# JVM-17 toolchain; api and language versions track the kotlinc that rules_kotlin 2.1.9 bundles (2.1.21).
+define_kt_toolchain(
+    name = "kotlin_toolchain",
+    api_version = "2.1",
+    jvm_target = "17",
+    language_version = "2.1",
+)
+
+# Proves the toolchain and the agency dependency work at run time, not only at compile time: it signs
+# and verifies an event, which loads secp256k1's native library.
+kt_jvm_test(
+    name = "agency_nostr_smoke_test",
+    size = "small",
+    srcs = ["AgencyNostrSmokeTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.bazel.AgencyNostrSmokeTest",
+    runtime_deps = ["@maven//:fr_acinq_secp256k1_secp256k1_kmp_jni_jvm"],
+    deps = [
+        "@agency//agency/nostr",
+        "@maven//:junit_junit",
+    ],
+)

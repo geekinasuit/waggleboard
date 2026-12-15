@@ -1,3 +1,8 @@
+# Run Java on JDK 21. The rules_kotlin test launcher passes -Djava.security.manager=allow, which
+# JDK 24 and later reject at startup, and a developer machine may default to a newer JDK.
+common --java_runtime_version=21
+common --tool_java_runtime_version=21
+
 test --test_output=errors
 
 # Per-user local overrides (gitignored). An absent file is fine.

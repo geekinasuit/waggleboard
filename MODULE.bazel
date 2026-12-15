@@ -3,5 +3,48 @@ module(
     version = "0.0.1",
 )
 
-# Only what the docs checks need. Language rules arrive with the stack decision (#4).
 bazel_dep(name = "rules_shell", version = "0.10.0")
+bazel_dep(name = "rules_kotlin", version = "2.1.9")
+bazel_dep(name = "rules_jvm_external", version = "6.8")
+
+# Nostr event code (signing, relay client) from geekinasuit/agents-oss, pinned to a release archive by
+# hash. Keep the default repo_name: agency's own targets resolve @agency against the root module's
+# repo mapping. For co-editing, put `common --override_module=agency=../agents-oss` in the untracked
+# user.bazelrc; CI never carries an override, so CI always tests this pin. If the local agents-oss asks
+# for different Maven artifacts, the override also needs a local repin (below); never commit that lock,
+# since CI builds without the override and would reject it.
+bazel_dep(name = "agency", version = "0.3.0")
+archive_override(
+    module_name = "agency",
+    integrity = "sha256-1LIMMq9cdMrO4YY0bzcshFaT0EUkaoXphN47u0+EjHw=",
+    urls = ["https://github.com/geekinasuit/agents-oss/releases/download/v0.3.0/agency-v0.3.0.tar.gz"],
+)
+
+# A JVM-17 Kotlin toolchain (rules_kotlin's default targets 1.8). The root module's registration wins.
+register_toolchains("//bazel/kotlin:kotlin_toolchain")
+
+# agency and bazel_worker_java (a build-tool dependency) add their own artifacts to this same hub, and
+# all of them resolve as ONE set: an artifact two modules request must have the same version on both
+# sides, or one silently changes what the other links. Shared with agency v0.3.0: junit, secp256k1-kmp.
+#
+# Pinned by lock file, so every jar (the native signing library included) downloads sha256-checked. The
+# lock covers the other modules' artifacts too, so an agency bump, or any change below, needs a repin:
+#   REPIN=1 bazel run @maven//:pin
+maven = use_extension("@rules_jvm_external//:extensions.bzl", "maven")
+maven.install(
+    name = "maven",
+    artifacts = [
+        "junit:junit:4.13.2",
+        # The native libraries agency's signing loads at run time; without them a target compiles and
+        # then fails at first use. One aggregate covers macOS, Linux and Windows.
+        "fr.acinq.secp256k1:secp256k1-kmp-jni-jvm:0.19.0",
+    ],
+    # The modules that add artifacts to this hub, as Bazel reports them; listing them acknowledges that.
+    known_contributing_modules = ["agency", "bazel_worker_java", "waggleboard"],
+    lock_file = "//:maven_install.json",
+    repositories = [
+        "https://repo1.maven.org/maven2",
+    ],
+    version_conflict_policy = "pinned",
+)
+use_repo(maven, "maven")

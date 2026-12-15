@@ -6,7 +6,7 @@ user.bazelrc
 .bazelbsp
 .idea
 
-# Language toolchains (stack not yet chosen)
+# Other language toolchains' output
 /target/
 node_modules/
 

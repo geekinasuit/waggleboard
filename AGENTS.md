@@ -38,8 +38,9 @@ edits, parent/child and blocked-by relationships, workflow states, and board ord
 - **Founding brief:** [`docs/brief.md`](docs/brief.md) — why it exists, constraints, first tasks,
   open questions. Read it before design work; cite it by section ("brief, Constraints"). Don't
   edit its body to track decisions.
-- **Phase:** research and planning; no code yet. The brief's first tasks are GitHub issues #1–#4.
-  Implementation starts only after the operator reviews the resulting plan.
+- **Phase:** building the first increment, M1 (a read-only board; #11). The research and plans from
+  the brief's first tasks (#1–#4) are merged; the architecture plan is
+  `thoughts/shared/plans/2026-12-11-architecture.md`.
 - **Decisions:** the architecture plan (#4) creates a roadmap in `thoughts/shared/plans/` with a
   decision register (D-n), open questions (O-n) and risks (R-n); from then on, record decisions
   there.
@@ -47,12 +48,15 @@ edits, parent/child and blocked-by relationships, workflow states, and board ord
 
 ## Build and test
 
-- **Bazel, bzlmod only** (no `WORKSPACE`), whatever the stack. `bazel test //...` is the green
-  gate, locally and in CI (`.github/workflows/ci.yml`).
+- **Bazel, bzlmod only** (no `WORKSPACE`). `bazel test //...` is the green gate, locally and in CI
+  (`.github/workflows/ci.yml`). Bazel 8.4.2 (roadmap D-7); tests run on JDK 21 (`.bazelrc`).
+- **Kotlin on the JVM** (roadmap D-5), with Nostr code from agents-oss (`@agency`, pinned to a release
+  archive in `MODULE.bazel`). The Maven hub `@maven` is shared with agency: an artifact both use must
+  have the same version on both sides. Maven jars are pinned in `maven_install.json`; after changing
+  artifacts or bumping agency, run `REPIN=1 bazel run @maven//:pin`. A target that signs or verifies needs
+  `@maven//:fr_acinq_secp256k1_secp256k1_kmp_jni_jvm` as a runtime dependency, or it fails at first use.
 - Run one test: `bazel test //tools/docs:agent_docs_test`. That one enforces the agent-doc rules
   below (compressed siblings; `CLAUDE.md` identical to `AGENTS.md`).
-- There is no application code yet. The stack is undecided; the research (#4) proposes it and the
-  operator decides.
 
 ## Invariants worth knowing before you change things
 

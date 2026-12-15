@@ -18,13 +18,13 @@ brief=docs/brief.md buzz=block/buzz(Nostr-based workspace)
 §PURPOSE
 issue tracking for buzz+Nostr: separate OSS app w/ own API+UI, built on NIP-34 issue events buzz already uses→issues stay visible in Buzz Desktop+other NIP-34 clients; adds what buzz lacks: edits, parent/child+blocked-by relationships, workflow states, board ordering
 brief=founding doc(why, constraints, first tasks, open questions); read before design work; cite by section("brief, Constraints"); NEVER edit its body to track decisions
-phase=research+planning, no code; brief's first tasks=GitHub issues #1–#4; impl starts only after operator reviews resulting plan
+phase=building first increment M1(read-only board; #11); research+plans from brief's first tasks(#1–#4) merged; architecture plan=thoughts/shared/plans/2026-12-11-architecture.md
 decisions: architecture plan(#4) creates roadmap in thoughts/shared/plans/ w/ decision register(D-n), open questions(O-n), risks(R-n); record decisions there from then on
 
 §BUILD
-any stack→Bazel bzlmod only(no WORKSPACE); `bazel test //...`=green gate, locally+CI(.github/workflows/ci.yml)
+Bazel bzlmod only(no WORKSPACE); `bazel test //...`=green gate, locally+CI(.github/workflows/ci.yml); Bazel 8.4.2(roadmap D-7); tests on JDK 21(.bazelrc)
+Kotlin/JVM(roadmap D-5) w/ Nostr code from agents-oss(`@agency`, pinned to release archive in MODULE.bazel); Maven hub `@maven` shared w/ agency→artifact both use=same version both sides; Maven jars pinned in maven_install.json→after changing artifacts|bumping agency: `REPIN=1 bazel run @maven//:pin`; target that signs|verifies needs runtime dep `@maven//:fr_acinq_secp256k1_secp256k1_kmp_jni_jvm` else fails at first use
 one test: `bazel test //tools/docs:agent_docs_test`=enforces agent-doc rules in §WORK(compressed siblings; CLAUDE.md identical to AGENTS.md)
-no app code yet; stack undecided(#4 research proposes, operator decides)
 
 §INVARIANTS [from brief Constraints+Note+First tasks 3; each becomes test-held as implemented]
 interop is the point: read+write NIP-34 kind:1621 issues + kinds 1630–1633 status events as buzz does; buzz CLI vs Desktop differ in places(block/buzz#8339)→#2 pins shapes+differences, match its findings; NEVER invent a private issue kind
