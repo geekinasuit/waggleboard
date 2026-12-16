@@ -27,6 +27,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-4 | Waggleboard runs on the user's machine first | accepted 2026-12-13 | architecture, D-4 |
 | D-5 | Kotlin on the JVM, reusing agents-oss's Nostr code; HTML from the server | accepted 2026-12-13 | architecture, D-5 |
 | D-6 | The local process signs in and publishes by pairing with the Buzz app; the operator's own key until our relay has TLS (O-1) | accepted 2026-12-13 | architecture, D-6 |
+| D-7 | Bazel 8.4.2, as in agents-oss, until agents-oss and its rules build on Bazel 9 | accepted 2026-12-15 | R-4; #11 |
 
 ## Open questions
 
@@ -64,9 +65,12 @@ Each milestone is a demoable increment with its own ticket and definition of don
 - **R-2. Buzz may refuse kind 1619 later.** Fallback is status events (D-2).
 - **R-3. The credential provider is young.** It is desktop-only and has no Windows support. Its spec
   lets it ask the user about sensitive kinds; the app refuses them without asking.
-- **R-4. agents-oss's versions differ from ours** (Bazel 8.4.2 and rules_kotlin 2.1.9, against our
-  Bazel 9.1.0). M1's first pull request finds out whether it builds here. Its relay login also needs a
-  signer interface before it can use the Buzz app's signing.
+- **R-4. agents-oss's versions differ from ours.** Partly settled: M1's first pull request found that
+  the agents-oss dependency does not build on Bazel 9.1.0, for two reasons. The rules_android 0.6.4
+  that rules_kotlin and rules_jvm_external pull in needs a repository Bazel 9 removed; and with a newer
+  rules_android, agents-oss's own build fails, because it uses the native `java_test`, which Bazel 9
+  dropped. So waggleboard uses agents-oss's Bazel 8.4.2 (D-7). Still open: its relay login
+  needs a signer interface before it can use the Buzz app's signing.
 - **R-5. CI cannot reach the relay.** Real-relay tests are manual.
 - **R-6. Buzz's issue work has stopped upstream.** The new Buzz app only reads issues, so waggleboard
   becomes the main way to change them, and Buzz may change underneath it.
