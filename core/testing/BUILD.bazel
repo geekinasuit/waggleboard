@@ -1,0 +1,13 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
+
+# Buzz-shaped events signed with fixed test keys, for tests of the core and the layers above it.
+kt_jvm_library(
+    name = "testing",
+    testonly = True,
+    srcs = ["BuzzEvents.kt"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//core",
+        "@agency//agency/nostr",
+    ],
+)
