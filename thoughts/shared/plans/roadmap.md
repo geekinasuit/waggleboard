@@ -32,6 +32,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-9 | The core verifies every event's id and signature itself and drops failures; it does not rely on the relay layer | accepted 2026-12-20 | #11, core |
 | D-10 | Deletions (kind 5) are not read in M1: a deleted issue stays on the board until a later increment | accepted 2026-12-20 | #11, core |
 | D-11 | Test fixtures are Kotlin builders copying Buzz's event builders, citing them, signed with fixed test keys | accepted 2026-12-20 | #11, core |
+| D-12 | Write strictly compatible, read loosely: the core accepts an event whose id is in either form clients compute (JSON-encoder escaping, as Buzz's libraries do, or NIP-01's literal text, as agency does); a waggleboard writer must sign in the JSON-encoder form. The forms differ only for strings holding a control character below 0x20 other than `\n`, `\r`, `\t`, `\b` and `\f`. When such an event signed in the literal form reaches the reader, Buzz's clients drop it and waggleboard counts it: an issue shows, a status can move a card, and an owner announcement can change which maintainers are trusted. Whether Buzz's relay stores such an event at all is untested | accepted 2026-12-24 | #11, core; geekinasuit/agents-oss#365 |
 
 ## Open questions
 

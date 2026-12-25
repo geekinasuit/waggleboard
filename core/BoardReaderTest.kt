@@ -254,19 +254,93 @@ class BoardReaderTest {
     assertEquals(State.TODO, stateOf(issue, named, close))
   }
 
+  /** Terminal output pasted into an issue: ESC (0x1b) starts every colour code. */
+  private val colouredLog = "Build log:\n\u001b[31mFAILED\u001b[0m"
+
+  private val colouredIssueTags =
+    listOf(listOf("a", REPO.coordinate), listOf("p", REPO.owner), listOf("subject", "Coloured log"))
+
+  /** Signs with the id over NIP-01's literal text, as agency computes it, and checks that id is not
+   * the JSON-encoder one, so the event really is in the other form. */
+  private fun literalSigned(
+    signer: BuzzEvents.Signer,
+    createdAt: Long,
+    kind: Int,
+    tags: List<List<String>>,
+    content: String,
+  ): NostrEvent {
+    val event = signEvent(signer.secretKey, createdAt, kind, tags, content, "00".repeat(32))
+    assertNotEquals(BuzzEventId.of(signer.pubkey, createdAt, kind, tags, content), event.id)
+    return event
+  }
+
   @Test
   fun issueWithAControlCharacterIsReadWithBuzzsId() {
-    // Terminal output pasted into an issue: ESC (0x1b) starts every colour code.
-    val body = "Build log:\n\u001b[31mFAILED\u001b[0m"
-    val tags = listOf(listOf("a", REPO.coordinate), listOf("p", REPO.owner), listOf("subject", "Coloured log"))
-    val id = BuzzEventId.of(AUTHOR.pubkey, T0, 1621, tags, body)!!
-    val buzzSigned = NostrEvent(id, AUTHOR.pubkey, T0, 1621, tags, body, Bip340.signHex(id, AUTHOR.secretKey, "00".repeat(32)))
+    val id = BuzzEventId.of(AUTHOR.pubkey, T0, 1621, colouredIssueTags, colouredLog)!!
+    val sig = Bip340.signHex(id, AUTHOR.secretKey, "00".repeat(32))
+    val buzzSigned = NostrEvent(id, AUTHOR.pubkey, T0, 1621, colouredIssueTags, colouredLog, sig)
     assertEquals(listOf("Coloured log"), board(buzzSigned).cards.map { it.title })
+  }
 
-    // The same issue with its id over NIP-01's literal text, as agency computes it: Buzz drops it.
-    val agencySigned = signEvent(AUTHOR.secretKey, T0, 1621, tags, body, "00".repeat(32))
-    assertNotEquals(id, agencySigned.id)
-    assertTrue(board(agencySigned).cards.isEmpty())
+  @Test
+  fun issueWithAControlCharacterIsReadWithNip01sLiteralId() {
+    val literal = literalSigned(AUTHOR, T0, 1621, colouredIssueTags, colouredLog)
+    assertEquals(listOf("Coloured log"), board(literal).cards.map { it.title })
+  }
+
+  @Test
+  fun literalIdIsTheHashOfNip01sText() {
+    // Written out by hand rather than with agency, so this pins the form the reader accepts: the
+    // newline escaped, each ESC left as the raw byte.
+    val text =
+      "[0,\"${AUTHOR.pubkey}\",$T0,1621," +
+        "[[\"a\",\"${REPO.coordinate}\"],[\"p\",\"${REPO.owner}\"],[\"subject\",\"Coloured log\"]]," +
+        "\"Build log:\\n\u001b[31mFAILED\u001b[0m\"]"
+    val literal = literalSigned(AUTHOR, T0, 1621, colouredIssueTags, colouredLog)
+    assertEquals(sha256Hex(text), literal.id)
+  }
+
+  private fun sha256Hex(text: String) =
+    java.security.MessageDigest.getInstance("SHA-256")
+      .digest(text.toByteArray(Charsets.UTF_8))
+      .joinToString("") { "%02x".format(it) }
+
+  @Test
+  fun literalIdWithABadSignatureIsDropped() {
+    val literal = literalSigned(AUTHOR, T0, 1621, colouredIssueTags, colouredLog)
+    val other = issue("Other")
+    assertTrue(board(literal.copy(sig = other.sig)).cards.isEmpty())
+  }
+
+  @Test
+  fun literalIdOverAnUnpairedSurrogateIsDropped() {
+    // A lenient UTF-8 encoder writes '?' for an unpaired surrogate, which would give this text the id,
+    // and so the signature, of the text with '?' in its place.
+    val tags = listOf(listOf("a", REPO.coordinate), listOf("subject", "Broken"))
+    val content = "x\ud800y"
+    val preimage = Nip01.preimage(AUTHOR.pubkey, T0, 1621, tags, content)
+    val id = sha256Hex(preimage)
+    val sig = Bip340.signHex(id, AUTHOR.secretKey, "00".repeat(32))
+    val lenient = NostrEvent(id, AUTHOR.pubkey, T0, 1621, tags, content, sig)
+    val questionMark = lenient.copy(content = "x?y")
+    assertTrue(questionMark.verify())
+    assertTrue(board(lenient).cards.isEmpty())
+  }
+
+  @Test
+  fun literalIdDoesNotBypassTheParserRules() {
+    val tags = listOf(listOf("a", REPO.coordinate), listOf("subject", "Early"))
+    val literal = literalSigned(AUTHOR, -1, 1621, tags, colouredLog)
+    assertTrue(literal.verify())
+    assertTrue(board(literal).cards.isEmpty())
+  }
+
+  @Test
+  fun statusWithALiteralIdCounts() {
+    val issue = issue("Coloured close")
+    val tags = listOf(listOf("e", issue.id, "", "root"), listOf("a", REPO.coordinate))
+    val close = literalSigned(OWNER, T0 + 60, CLOSED, tags, colouredLog)
+    assertEquals(State.CANCELLED, stateOf(issue, close))
   }
 
   @Test
