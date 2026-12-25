@@ -28,6 +28,10 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-5 | Kotlin on the JVM, reusing agents-oss's Nostr code; HTML from the server | accepted 2026-12-13 | architecture, D-5 |
 | D-6 | The local process signs in and publishes by pairing with the Buzz app; the operator's own key until our relay has TLS (O-1) | accepted 2026-12-13 | architecture, D-6 |
 | D-7 | Bazel 8.4.2, as in agents-oss, until agents-oss and its rules build on Bazel 9 | accepted 2026-12-15 | R-4; #11 |
+| D-8 | Maintainers are the `maintainers` tags of the owner's newest announcement of the repository, as the Buzz app reads them; with none, only the owner and each issue's author are trusted | accepted 2026-12-20 | #11, core |
+| D-9 | The core verifies every event's id and signature itself and drops failures; it does not rely on the relay layer | accepted 2026-12-20 | #11, core |
+| D-10 | Deletions (kind 5) are not read in M1: a deleted issue stays on the board until a later increment | accepted 2026-12-20 | #11, core |
+| D-11 | Test fixtures are Kotlin builders copying Buzz's event builders, citing them, signed with fixed test keys | accepted 2026-12-20 | #11, core |
 
 ## Open questions
 

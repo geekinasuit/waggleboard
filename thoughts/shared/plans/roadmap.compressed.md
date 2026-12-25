@@ -23,6 +23,10 @@ living doc; started by 2026-12-11-architecture.md(#4); any PR that settles a dec
 | D-5 | Kotlin/JVM reusing agents-oss Nostr code; HTML from server | accepted 2026-12-13 | architecture D-5 |
 | D-6 | local process logs in+publishes by pairing w/ Buzz app; operator's own key until ourrelay has TLS(O-1) | accepted 2026-12-13 | architecture D-6 |
 | D-7 | Bazel 8.4.2 as in agents-oss, until agents-oss+its rules build on Bazel 9 | accepted 2026-12-15 | R-4; #11 |
+| D-8 | maintainers=`maintainers` tags of owner's newest announcement of the repo(as Buzz app); none→only owner+each issue's author trusted | accepted 2026-12-20 | #11, core |
+| D-9 | core verifies every event's id+sig itself, drops failures; doesn't rely on relay layer | accepted 2026-12-20 | #11, core |
+| D-10 | deletions(kind 5) not read in M1: deleted issue stays on board until later increment | accepted 2026-12-20 | #11, core |
+| D-11 | test fixtures=Kotlin builders copying Buzz's event builders, citing them, signed w/ fixed test keys | accepted 2026-12-20 | #11, core |
 
 §OPEN
 O-1 which Buzz client does operator run + when can it pair w/ our relay? provider only in new Buzz app(block/buzz-app); app saves only wss://|https:// communities(src/features/communities/destination.ts); pairing refuses a relay not saved as community(credential_service/pairing.rs); our relay=ws://, TLS designed not enabled(infra docs/buzz-relay-admin.md)→pairing needs TLS on our relay at SAME host+port buzz.geekinasuit.com:3000(other address→new empty community); app vs our relay's Buzz 2026-09-19 also unknown; until both settled M1 uses operator's own key

@@ -1,0 +1,40 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
+
+# Events in, board out: the event schema plan's reader rules, with no network or clock.
+kt_jvm_library(
+    name = "core",
+    srcs = [
+        "Board.kt",
+        "BoardReader.kt",
+        "BuzzEventId.kt",
+    ],
+    # Verifying signatures loads secp256k1's native library at first use.
+    runtime_deps = ["@maven//:fr_acinq_secp256k1_secp256k1_kmp_jni_jvm"],
+    visibility = ["//visibility:public"],
+    deps = ["@agency//agency/nostr"],
+)
+
+kt_jvm_test(
+    name = "buzz_event_id_test",
+    size = "small",
+    srcs = ["BuzzEventIdTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.core.BuzzEventIdTest",
+    deps = [
+        ":core",
+        "@agency//agency/nostr",
+        "@maven//:junit_junit",
+    ],
+)
+
+kt_jvm_test(
+    name = "board_reader_test",
+    size = "small",
+    srcs = ["BoardReaderTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.core.BoardReaderTest",
+    deps = [
+        ":core",
+        "//core/testing",
+        "@agency//agency/nostr",
+        "@maven//:junit_junit",
+    ],
+)
