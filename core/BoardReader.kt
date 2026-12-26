@@ -1,6 +1,7 @@
 package com.geekinasuit.waggleboard.core
 
 import com.geekinasuit.agency.nostr.NostrEvent
+import com.geekinasuit.agency.nostr.verify
 
 /**
  * Builds the board of one repository from the events fetched for it: the event schema plan's reader
@@ -8,14 +9,21 @@ import com.geekinasuit.agency.nostr.NostrEvent
  * §ORDER). Where the plan follows the Buzz app (block/buzz-app 1833c8e9), so does this, as cited below.
  *
  * Takes events in any order and with duplicates; reads no network and no clock. Before anything else
- * it drops events the Buzz app's parser would refuse ([buzzParses]) and events whose id, computed as
- * Buzz computes it ([BuzzEventId]), or signature does not verify, so no rule below trusts a pubkey
- * that did not sign, and nothing is read that Buzz would not read. Events this does not understand
- * are ignored.
+ * it drops events the Buzz app's parser would refuse ([buzzParses]) and events whose signature does
+ * not verify over their id, so no rule below trusts a pubkey that did not sign. The id may be either
+ * of the two forms clients compute: the JSON-encoder form Buzz uses ([BuzzEventId]), or NIP-01's
+ * literal form, which agency computes. They differ only for strings holding a control character
+ * below 0x20 other than `\n`, `\r`, `\t`, `\b` and `\f`, which both forms escape the same way; Buzz drops the literal form of such an event, and
+ * this reads it. Accepting both cannot make one signed id stand for two events: literal text never
+ * holds a `\u` escape and JSON-encoder text never holds a raw control character, so a text valid in
+ * both forms decodes to the same fields. Neither form gives an id to a string holding an unpaired
+ * surrogate (agency's refuses to encode it rather than writing `?`), so no text stands for another
+ * that way either. Events this does not understand are ignored.
  */
 object BoardReader {
   fun read(repo: RepoAddress, events: Collection<NostrEvent>): Board {
-    val verified = events.filter { buzzParses(it) && BuzzEventId.verifies(it) }.distinctBy { it.id }
+    val verified =
+      events.filter { buzzParses(it) && (BuzzEventId.verifies(it) || it.verify()) }.distinctBy { it.id }
     val trustedForRepo = setOf(repo.owner) + maintainers(repo, verified)
     val statuses = verified.filter { it.kind in STATUS_KINDS }
 
