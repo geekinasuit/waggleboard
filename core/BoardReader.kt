@@ -124,10 +124,11 @@ object BoardReader {
   private fun NostrEvent.values(name: String): List<String> =
     tags.filter { it.size >= 2 && it[0] == name && it[1].isNotEmpty() }.map { it[1] }
 
-  private const val ISSUE_KIND = 1621
-  private const val ANNOUNCEMENT_KIND = 30617
-  private val KIND_STATE = mapOf(1630 to State.TODO, 1631 to State.DONE, 1632 to State.CANCELLED, 1633 to State.TRIAGE)
-  private val STATUS_KINDS = KIND_STATE.keys
+  private const val ISSUE_KIND = Kinds.ISSUE
+  private const val ANNOUNCEMENT_KIND = Kinds.ANNOUNCEMENT
+  private val KIND_STATE =
+    mapOf(Kinds.OPEN to State.TODO, Kinds.RESOLVED to State.DONE, Kinds.CLOSED to State.CANCELLED, Kinds.DRAFT to State.TRIAGE)
+  private val STATUS_KINDS = Kinds.STATUSES.toSet()
 
   /** JavaScript's `Number.MAX_SAFE_INTEGER`, the largest `created_at` the Buzz app accepts. */
   private const val MAX_SAFE_INTEGER = 9_007_199_254_740_991L
