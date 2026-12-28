@@ -29,7 +29,7 @@ import org.java_websocket.server.WebSocketServer
  * A relay that answers as Buzz's does, for tests of waggleboard's relay access. It binds a free port
  * on 127.0.0.1; point a client at [url].
  *
- * What it copies from Buzz's relay, at block/buzz ef2aa1ae:
+ * What it copies from Buzz's relay, at block/buzz ef2aa1ae (2026-09-19, the Buzz our relay runs):
  * - Login (crates/buzz-relay/src/connection.rs, handlers/auth.rs): it sends `["AUTH", <challenge>]`
  *   as soon as a connection opens, a new challenge per connection. A login from a key not in
  *   [members] gets `OK false "restricted: not a relay member"`; one that fails its checks gets
@@ -54,9 +54,11 @@ import org.java_websocket.server.WebSocketServer
  * again on the same connection here; a negative `limit` fails the REQ here; a refused REQ
  * ([refuseRequests]) carries whatever reason the test gives; a REQ's filters' results come here in
  * filter order, each filter's newest first. Not copied: Buzz closes a
- * connection that has not logged in within 5 seconds; live delivery after EOSE; its visibility rules
- * for private repositories and `e` chains, which it also applies after the cut; its checks on what is
- * published (tests [store] events).
+ * connection that has not logged in within 5 seconds; live delivery after EOSE; its channel access,
+ * which it applies before the cut; its visibility checks after the cut (`event_visible_to_reader`),
+ * none of which applies to the kinds a board reads (30617, 1621, 1630–1633); newer Buzz's
+ * private-repository filter, part of the query there, absent here; its checks on what is published
+ * (tests [store] events).
  *
  * Every filter is read whole before any event is matched: a key it does not read, or a value of the
  * wrong type (a `kinds` entry that is not a whole number, a tag value that is not a string, a tag
@@ -74,7 +76,8 @@ class FakeBuzzRelay(
   private val started = CountDownLatch(1)
   @Volatile private var startError: Exception? = null
   @Volatile private var refusal: String? = null
-  @Volatile private var queriesFail = false
+  /** Null: no query fails. Empty: every query fails. Otherwise a query asking for one of these kinds fails. */
+  @Volatile private var failingKinds: Set<Long>? = null
   @Volatile private var eoseWithheld = false
   @Volatile private var hangsUp = false
 
@@ -140,11 +143,12 @@ class FakeBuzzRelay(
   }
 
   /**
-   * Fail every later query as Buzz does when its database errors: no events, then EOSE. The client
-   * cannot tell this from a complete page with nothing in it.
+   * Fail later queries as Buzz does when its database errors: no events, then EOSE. The client cannot
+   * tell this from a complete page with nothing in it. With [kinds], only a REQ asking for one of them
+   * fails; with none, every REQ does.
    */
-  fun failQueries() {
-    queriesFail = true
+  fun failQueries(vararg kinds: Int) {
+    failingKinds = kinds.map { it.toLong() }.toSet()
   }
 
   /** Send a later REQ's events but never its EOSE: a relay that stops answering part-way. */
@@ -242,7 +246,9 @@ class FakeBuzzRelay(
       conn.send(frame("CLOSED", subscriptionId, it))
       return
     }
-    if (!queriesFail) {
+    val failing = failingKinds
+    val fails = failing != null && (failing.isEmpty() || decoded.any { filter -> filter.kinds?.any { it in failing } ?: true })
+    if (!fails) {
       val sent = mutableSetOf<String>()
       for (event in decoded.flatMap { query(it) }) {
         if (sent.add(event.id)) conn.send("[\"EVENT\",${JsonPrimitive(subscriptionId)},${event.serialize()}]")

@@ -17,21 +17,24 @@ import java.time.Instant
 
 /**
  * Reads the events a board of one repository is built from, from a Buzz relay: the owner's
- * announcement of the repository, its issues, and their statuses. It returns them all or says why it
- * could not; it never returns part of them. It decides nothing about them: the core checks every
- * event (roadmap D-9).
+ * announcement of the repository, its issues, and their statuses. It returns every one the relay gives
+ * or says why it could not, with one gap it cannot see, below: a query Buzz's database failed. It
+ * decides nothing about the events: the core checks every one (roadmap D-9).
  *
  * Each [read] opens one connection and logs in (NIP-42) with a key from [key], called once per read:
  * agency's connection zeroes its key when it closes, so a key is never used twice. Until waggleboard
  * can sign through the Buzz app that key is the operator's own, read from a file ([KeyFile]; roadmap
  * D-6).
  *
- * What it asks for, as Buzz's relay answers at block/buzz ef2aa1ae (crates/buzz-relay/src/handlers/
- * req.rs, `filter_to_query_params`; crates/buzz-db/src/store/event.rs):
+ * What it asks for, as Buzz's relay answers at block/buzz ef2aa1ae, the Buzz of 2026-09-19 that our
+ * relay runs (crates/buzz-relay/src/handlers/req.rs, `filter_to_query_params`;
+ * crates/buzz-db/src/store/event.rs):
  * - announcements (30617) by `#d`, which Buzz queries on for those kinds;
- * - every issue (1621) on the relay, keeping those whose `a` tag names the repository. Buzz matches
- *   `#a` only on the page it has already cut, so asking by `#a` can return a short or empty page while
- *   older issues of the repository are stored, and the walk would end without them;
+ * - every issue (1621) on the relay, keeping those whose `a` tag names the repository. That Buzz
+ *   matches `#a` only on the page it has already cut, so asking by `#a` can return a short or empty
+ *   page while older issues of the repository are stored, and the walk would end without them. Buzz
+ *   at a40d5ead (December 2026) queries on `#a` too; reading every issue is correct on both, and costs
+ *   more only on the older one (roadmap R-9);
  * - statuses (1630–1633) by `#e`, [idsPerFilter] issues at a time. Not by `#a`: Buzz's CLI writes
  *   statuses without one.
  *
@@ -41,8 +44,14 @@ import java.time.Instant
  * dropped connection, or not finishing within [timeout].
  *
  * Buzz answers a query its database failed with EOSE, as if the page were complete. A read with no
- * announcement from the owner fails, which catches that for the first query; a failed status query
- * still reads as "no statuses" (roadmap R-8).
+ * announcement from the owner fails, which catches that for the first query. A later query that fails
+ * goes unseen: a failed issue query reads as "no issues", a failed status query as "no statuses", a
+ * failed later page as the end of the walk (roadmap R-8).
+ *
+ * Buzz also checks channel access and some kinds' visibility. At ef2aa1ae it checks channel access
+ * before the cut, and none of the kinds it checks after the cut is one asked for here; it has no
+ * private-repository filter. At a40d5ead that filter (crates/buzz-db/src/store/git_visibility.rs) is
+ * part of the query, before the cut. So none of these checks shortens a page.
  */
 class RelayReader(
   private val relayUrl: String,
@@ -53,13 +62,14 @@ class RelayReader(
 ) {
   init {
     require(relayUrl.startsWith("ws://") || relayUrl.startsWith("wss://")) { "a relay URL starts ws:// or wss://, was '$relayUrl'" }
-    require(pageSize >= 1) { "a page must hold at least one event, was $pageSize" }
+    // Above Buzz's cap, a page Buzz cut to the cap looks short, and a walk stalled on it reads as done.
+    require(pageSize in 1..BUZZ_PAGE_CAP) { "a page holds 1 to $BUZZ_PAGE_CAP events (Buzz's cap), was $pageSize" }
     require(idsPerFilter >= 1) { "a filter must name at least one issue, was $idsPerFilter" }
   }
 
   /** What a [read] got. */
   sealed interface Read {
-    /** Every event asked for, each once, in no particular order. */
+    /** Every event the relay gave, each once, in no particular order; see the class for what that can miss. */
     data class Events(val events: List<NostrEvent>) : Read
 
     /** Nothing usable came back; [reason] says why, with any relay text cut short and made printable. */
@@ -74,11 +84,19 @@ class RelayReader(
       } catch (e: Exception) {
         return Read.Failed("could not read the key: ${e.message ?: e.javaClass.simpleName}")
       }
-    val connection = RelayConnection(RelayConfig(relayUrl, secret))
+    val connection =
+      try {
+        RelayConnection(RelayConfig(relayUrl, secret))
+      } catch (e: RuntimeException) {
+        secret.clear()
+        return Read.Failed("could not set up the connection: ${e.javaClass.simpleName}")
+      }
     return try {
       Read.Events(Session(connection, deadline).read(repo))
     } catch (e: ReadFailed) {
       Read.Failed(e.message!!)
+    } catch (e: RuntimeException) {
+      Read.Failed("the read failed: ${e.javaClass.simpleName}: ${printable(e.message ?: "")}")
     } finally {
       connection.close()
     }
@@ -168,7 +186,10 @@ class RelayReader(
     text.take(200).map { if (it.isISOControl() || Character.getType(it) == Character.FORMAT.toInt()) '?' else it }.joinToString("")
 
   companion object {
-    /** Buzz's `DEFAULT_MAX_PAGE_LIMIT` (crates/buzz-db/src/store/event.rs), its NIP-11 `max_limit`. */
+    /**
+     * Buzz's `DEFAULT_MAX_PAGE_LIMIT` (crates/buzz-db/src/store/event.rs), a constant; handlers/req.rs
+     * clamps every filter's `limit` to it and its tests hold the NIP-11 `max_limit` equal to it.
+     */
     const val BUZZ_PAGE_CAP = 1_000
 
     /** About 7 KB of ids per REQ; Buzz takes frames up to 512 KiB (`DEFAULT_MAX_FRAME_BYTES`). */

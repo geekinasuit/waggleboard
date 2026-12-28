@@ -86,13 +86,16 @@ Each milestone is a demoable increment with its own ticket and definition of don
   until the relay is upgraded, and M2's private-repository test cannot run there (O-7).
 - **R-8. A failed query looks complete.** Buzz answers a query its database failed with EOSE, as if the
   page were complete (`handlers/req.rs` at ef2aa1ae). The reader fails when the owner's announcement is
-  missing, which catches that for its first query; a failed status query still reads as "no
-  statuses", and the board shows cards in their earlier columns with no error.
-- **R-9. Buzz matches most tag filters after cutting a page.** At ef2aa1ae its query includes `#e`, a
-  single `#p`, and `#d` when every kind is 30000–39999 (`filter_to_query_params` in `handlers/req.rs`);
-  every other tag, `#a` among them, is matched on the page already cut. A REQ by `#a` can come back
-  short or empty while older matching events are stored. So the reader asks for every issue on the
-  relay and keeps the repository's, which costs more as the relay holds more issues. The event schema's
-  rule to fetch revisions by `a`, and its relay test 5, meet the same limit. Any member can also make
+  missing, which catches that for its first query. A later failed query goes unseen: a failed status
+  query reads as "no statuses", and the board shows cards in their earlier columns with no error; a
+  failed issue query or later page reads as fewer issues.
+- **R-9. Our relay's Buzz matches most tag filters after cutting a page.** At ef2aa1ae, the Buzz of
+  2026-09-19 our relay runs, the query includes `#e`, a single `#p`, and `#d` when every kind is
+  30000–39999 (`filter_to_query_params` in `handlers/req.rs`); every other tag, `#a` among them, is
+  matched on the page already cut. A REQ by `#a` can come back short or empty while older matching
+  events are stored. Buzz at a40d5ead (December) puts `#a` in the query too, so upgrading the relay
+  (O-7) lifts this. Until then the reader asks for every issue on the relay and keeps the
+  repository's, which costs more as the relay holds more issues, and the event schema's rule to fetch
+  revisions by `a`, and its relay test 5, meet the same limit. On either version, any member can make
   every read fail by publishing a page's worth (1,000) of issues within two adjacent seconds, which
   `until` cannot page past.

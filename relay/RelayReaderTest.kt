@@ -2,6 +2,7 @@ package com.geekinasuit.waggleboard.relay
 
 import com.geekinasuit.agency.nostr.NostrEvent
 import com.geekinasuit.waggleboard.core.BoardReader
+import com.geekinasuit.waggleboard.core.Kinds
 import com.geekinasuit.waggleboard.core.State
 import com.geekinasuit.waggleboard.core.testing.BuzzEvents
 import com.geekinasuit.waggleboard.core.testing.BuzzEvents.AUTHOR
@@ -23,6 +24,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -124,6 +126,20 @@ class RelayReaderTest {
     relay.store(announcement, BuzzEvents.issue("Hidden"))
     relay.failQueries()
     assertFailure(reader().read(REPO), "no announcement")
+  }
+
+  @Test
+  fun aFailedStatusQueryReadsAsNoStatuses() {
+    // The gap roadmap R-8 records: Buzz answers a failed query with EOSE, and nothing tells it apart.
+    val issue = BuzzEvents.issue("Closed, but not on this read")
+    relay.store(announcement, issue, BuzzEvents.status(BuzzEvents.CLOSED, issue))
+    relay.failQueries(*Kinds.STATUSES.toIntArray())
+    assertEquals(setOf(announcement, issue), events(reader().read(REPO)).toSet())
+  }
+
+  @Test
+  fun refusesAPageLargerThanBuzzsCap() {
+    assertThrows(IllegalArgumentException::class.java) { reader(pageSize = RelayReader.BUZZ_PAGE_CAP + 1) }
   }
 
   @Test

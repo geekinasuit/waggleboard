@@ -227,7 +227,9 @@ From `crates/buzz-relay/src/handlers/ingest.rs`, unless noted.
 6. **`#t` is filtered after the page limit.** A query for `t: assignment` can come back short or
    empty while matches exist. `#e` and `#a` are applied before the limit
    (`crates/buzz-relay/src/handlers/req.rs:1478`), so query by those and filter the rest locally. The
-   old desktop's comment saying `#a` is also applied late is out of date.
+   old desktop's comment saying `#a` is also applied late is out of date for Buzz at this commit, but
+   not for older Buzz: at ef2aa1ae (2026-09-19), which geekinasuit's relay runs, `#a` is matched after
+   the limit (roadmap R-9).
 7. **Timestamps must be within 15 minutes of the relay's clock** (line 2810). Importing issues with
    their original dates is not possible through the normal path.
 8. **A private repository's data is hidden in two ways.** NIP-34 kinds are hidden by the repository

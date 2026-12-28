@@ -58,6 +58,24 @@ class KeyFileTest {
   }
 
   @Test
+  fun trimsOnlyAsciiWhitespace() {
+    // A no-break space, as one byte (Latin-1) and as UTF-8: neither is trimmed, so neither file holds a key.
+    for (before in listOf(byteArrayOf(0xA0.toByte()), byteArrayOf(0xC2.toByte(), 0xA0.toByte()))) {
+      val path = file("")
+      Files.write(path, before + KEY.toByteArray())
+      assertThrows(IllegalArgumentException::class.java) { KeyFile.read(path) }
+    }
+  }
+
+  @Test
+  fun refusesWhatIsNotARegularFile() {
+    val dir = folder.newFolder("not-a-key").toPath()
+    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"))
+    val error = assertThrows(IllegalArgumentException::class.java) { KeyFile.read(dir) }
+    assertTrue(error.message, error.message!!.contains("not a regular file"))
+  }
+
+  @Test
   fun refusesALargeFile() {
     val error = assertThrows(IllegalArgumentException::class.java) { KeyFile.read(file(KEY + " ".repeat(2_000))) }
     assertTrue(error.message, error.message!!.contains("too large"))
