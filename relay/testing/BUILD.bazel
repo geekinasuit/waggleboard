@@ -1,0 +1,31 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
+
+# A relay that answers as Buzz's does (login before reading, page cap, order), for tests of relay access
+# and of the whole process.
+kt_jvm_library(
+    name = "testing",
+    testonly = True,
+    srcs = ["FakeBuzzRelay.kt"],
+    # Checking a login's signature loads secp256k1's native library at first use.
+    runtime_deps = ["@maven//:fr_acinq_secp256k1_secp256k1_kmp_jni_jvm"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "@agency//agency/nostr",
+        "@maven//:org_java_websocket_Java_WebSocket",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+    ],
+)
+
+kt_jvm_test(
+    name = "fake_buzz_relay_test",
+    size = "small",
+    srcs = ["FakeBuzzRelayTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.relay.testing.FakeBuzzRelayTest",
+    deps = [
+        ":testing",
+        "//core/testing",
+        "@agency//agency/nostr",
+        "@agency//agency/nostr:relay",
+        "@maven//:junit_junit",
+    ],
+)
