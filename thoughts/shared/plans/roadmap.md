@@ -95,7 +95,8 @@ Each milestone is a demoable increment with its own ticket and definition of don
   matched on the page already cut. A REQ by `#a` can come back short or empty while older matching
   events are stored. Buzz at a40d5ead (December) puts `#a` in the query too, so upgrading the relay
   (O-7) lifts this. Until then the reader asks for every issue on the relay and keeps the
-  repository's, which costs more as the relay holds more issues, and the event schema's rule to fetch
+  repository's, which costs more as the relay holds more issues (and a read that cannot finish within
+  its deadline, 30 seconds by default, fails), and the event schema's rule to fetch
   revisions by `a`, and its relay test 5, meet the same limit. On either version, any member can make
   every read fail by publishing a page's worth (1,000) of issues within two adjacent seconds, which
   `until` cannot page past.

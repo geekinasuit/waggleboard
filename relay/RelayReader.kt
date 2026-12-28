@@ -109,11 +109,11 @@ class RelayReader(
 
     fun read(repo: RepoAddress): List<NostrEvent> {
       val connected = connection.connect(remaining())
-      if (connected is ConnectResult.Failed) fail("could not connect to $relayUrl: ${connected.detail}")
+      if (connected is ConnectResult.Failed) fail("could not connect to $relayUrl: ${printable(connected.detail)}")
       when (val login = connection.authenticate(remaining())) {
         AuthResult.Authenticated -> Unit
         is AuthResult.Refused -> fail("the relay refused the login: ${printable(login.message)}")
-        is AuthResult.Failed -> fail("could not log in: ${login.detail}")
+        is AuthResult.Failed -> fail("could not log in: ${printable(login.detail)}")
       }
 
       val announcements = walk(listOf(Kinds.ANNOUNCEMENT), mapOf('d' to listOf(repo.id)))
@@ -149,7 +149,7 @@ class RelayReader(
     private fun page(filter: NostrFilter): List<NostrEvent> {
       val id = "wb-${++subscriptions}"
       val sent = connection.subscribe(id, listOf(filter), remaining())
-      if (sent is SubscribeResult.Failed) fail("could not send a request: ${sent.detail}")
+      if (sent is SubscribeResult.Failed) fail("could not send a request: ${printable(sent.detail)}")
       val events = mutableListOf<NostrEvent>()
       while (true) {
         val message = connection.receive(remaining()) ?: fail(noAnswer())
@@ -167,7 +167,7 @@ class RelayReader(
 
     private fun noAnswer(): String =
       when {
-        connection.hasFailed() -> "the connection failed: ${connection.failureReason()}"
+        connection.hasFailed() -> "the connection failed: ${printable(connection.failureReason() ?: "no reason given")}"
         Thread.currentThread().isInterrupted -> "interrupted"
         else -> "the relay did not finish answering within $timeout"
       }

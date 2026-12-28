@@ -14,7 +14,8 @@ import java.nio.file.attribute.PosixFilePermissions
  *
  * Refuses anything but a regular file, and a file whose permission bits let other users read or
  * change it, as ssh refuses a private key file. Like ssh it reads only the permission bits: an access
- * control list that grants other users more is not seen. Error
+ * control list that grants other users more is not seen. On a file system without POSIX permissions
+ * there are no bits to read, and the file is not checked. Error
  * messages name the file and what is wrong with it, never what it holds. The bytes read are zeroed
  * once the key is in a [SecretKeyHex]; the JVM may still have copied them (see [SecretKeyHex]).
  */
