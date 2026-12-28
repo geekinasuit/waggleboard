@@ -42,6 +42,10 @@ import org.java_websocket.server.WebSocketServer
  *   first and lowest id first among equals, with `until` inclusive; the results are merged without
  *   duplicates, then EOSE. It reads `kinds`, `#<letter>` tags, `until` and `limit`: what agency's
  *   `NostrFilter` sends.
+ * - Which tags are matched before the cut (`filter_to_query_params` in handlers/req.rs): `#e`, `#p`
+ *   with one value, and `#d` when every kind in the filter is 30000–39999. Every other tag filter,
+ *   `#a` among them, is matched only on the events that survived the cut, so a page can come back
+ *   short, or empty, while older matching events are stored.
  * - A failed query (handlers/req.rs): EOSE, as if the page were complete. See [failQueries].
  *
  * Not checked against Buzz: Buzz verifies a login's challenge, relay URL, time and signature in its
@@ -51,7 +55,8 @@ import org.java_websocket.server.WebSocketServer
  * ([refuseRequests]) carries whatever reason the test gives; a REQ's filters' results come here in
  * filter order, each filter's newest first. Not copied: Buzz closes a
  * connection that has not logged in within 5 seconds; live delivery after EOSE; its visibility rules
- * for private repositories and `e` chains; its checks on what is published (tests [store] events).
+ * for private repositories and `e` chains, which it also applies after the cut; its checks on what is
+ * published (tests [store] events).
  *
  * Every filter is read whole before any event is matched: a key it does not read, or a value of the
  * wrong type (a `kinds` entry that is not a whole number, a tag value that is not a string, a tag
@@ -70,6 +75,8 @@ class FakeBuzzRelay(
   @Volatile private var startError: Exception? = null
   @Volatile private var refusal: String? = null
   @Volatile private var queriesFail = false
+  @Volatile private var eoseWithheld = false
+  @Volatile private var hangsUp = false
 
   /** A REQ from a logged-in client, as it was sent. */
   data class Req(val subscriptionId: String, val filters: List<JsonElement>)
@@ -138,6 +145,16 @@ class FakeBuzzRelay(
    */
   fun failQueries() {
     queriesFail = true
+  }
+
+  /** Send a later REQ's events but never its EOSE: a relay that stops answering part-way. */
+  fun withholdEose() {
+    eoseWithheld = true
+  }
+
+  /** Close the connection when a later REQ arrives from a logged-in client, sending nothing. */
+  fun hangUpOnRequest() {
+    hangsUp = true
   }
 
   /** Every REQ from a logged-in client, in the order they came: refused and failed ones too. */
@@ -210,6 +227,10 @@ class FakeBuzzRelay(
       return
     }
     received += Req(subscriptionId, filters)
+    if (hangsUp) {
+      conn.close()
+      return
+    }
     val decoded =
       try {
         filters.map { decode(it) }
@@ -227,7 +248,7 @@ class FakeBuzzRelay(
         if (sent.add(event.id)) conn.send("[\"EVENT\",${JsonPrimitive(subscriptionId)},${event.serialize()}]")
       }
     }
-    conn.send(frame("EOSE", subscriptionId))
+    if (!eoseWithheld) conn.send(frame("EOSE", subscriptionId))
   }
 
   /** A filter read whole: null means the key was absent and matches everything. */
@@ -253,16 +274,28 @@ class FakeBuzzRelay(
 
   private fun query(filter: Filter): List<NostrEvent> {
     val limit = minOf(filter.limit ?: pageCap.toLong(), pageCap.toLong()).toInt()
+    val (inQuery, afterCut) = filter.tags.entries.partition { (name, values) -> queriedOn(name, values, filter.kinds) }
     return stored.values
-      .filter { matches(it, filter) }
+      .filter { matches(it, filter) && inQuery.all { (name, values) -> hasTag(it, name, values) } }
       .sortedWith(compareByDescending<NostrEvent> { it.createdAt }.thenBy { it.id })
       .take(limit)
+      .filter { event -> afterCut.all { (name, values) -> hasTag(event, name, values) } }
   }
 
+  /** Whether Buzz puts a tag filter into its database query rather than matching it after the cut. */
+  private fun queriedOn(name: String, values: Set<String>, kinds: Set<Long>?): Boolean =
+    when (name) {
+      "e" -> true
+      "p" -> values.size == 1
+      "d" -> !kinds.isNullOrEmpty() && kinds.all { it in 30_000L..39_999L }
+      else -> false
+    }
+
   private fun matches(event: NostrEvent, filter: Filter): Boolean =
-    (filter.kinds == null || event.kind.toLong() in filter.kinds) &&
-      (filter.until == null || event.createdAt <= filter.until) &&
-      filter.tags.all { (name, values) -> event.tags.any { it.size >= 2 && it[0] == name && it[1] in values } }
+    (filter.kinds == null || event.kind.toLong() in filter.kinds) && (filter.until == null || event.createdAt <= filter.until)
+
+  private fun hasTag(event: NostrEvent, name: String, values: Set<String>): Boolean =
+    event.tags.any { it.size >= 2 && it[0] == name && it[1] in values }
 
   private fun JsonElement.array(key: String): JsonArray =
     this as? JsonArray ?: throw IllegalArgumentException("'$key' is $this, not an array")

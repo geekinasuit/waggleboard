@@ -1,0 +1,46 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
+
+# Reading a repository's events from a Buzz relay, logged in with a key read from a file.
+kt_jvm_library(
+    name = "relay",
+    srcs = [
+        "KeyFile.kt",
+        "RelayReader.kt",
+    ],
+    # Signing the relay login loads secp256k1's native library at first use.
+    runtime_deps = ["@maven//:fr_acinq_secp256k1_secp256k1_kmp_jni_jvm"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//core",
+        "@agency//agency/nostr",
+        "@agency//agency/nostr:relay",
+    ],
+)
+
+kt_jvm_test(
+    name = "key_file_test",
+    size = "small",
+    srcs = ["KeyFileTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.relay.KeyFileTest",
+    deps = [
+        ":relay",
+        "@agency//agency/nostr:relay",
+        "@maven//:junit_junit",
+    ],
+)
+
+kt_jvm_test(
+    name = "relay_reader_test",
+    size = "small",
+    srcs = ["RelayReaderTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.relay.RelayReaderTest",
+    deps = [
+        ":relay",
+        "//core",
+        "//core/testing",
+        "//relay/testing",
+        "@agency//agency/nostr",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+    ],
+)
