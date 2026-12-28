@@ -38,6 +38,8 @@ maven.install(
         # The native libraries agency's signing loads at run time; without them a target compiles and
         # then fails at first use. One aggregate covers macOS, Linux and Windows.
         "fr.acinq.secp256k1:secp256k1-kmp-jni-jvm:0.19.0",
+        # Test only: the WebSocket server under the fake relay (the JDK has a client but no server).
+        "org.java-websocket:Java-WebSocket:1.6.0",
     ],
     # The modules that add artifacts to this hub, as Bazel reports them; listing them acknowledges that.
     known_contributing_modules = ["agency", "bazel_worker_java", "waggleboard"],
