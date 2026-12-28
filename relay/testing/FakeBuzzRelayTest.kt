@@ -185,6 +185,38 @@ class FakeBuzzRelayTest {
   }
 
   @Test
+  fun onlyTheTagsBuzzQueriesOnAreMatchedBeforeTheCut() {
+    val small = FakeBuzzRelay(members = setOf(OWNER.pubkey), pageCap = 2)
+    small.use {
+      val mine = BuzzEvents.issue("Mine", notify = listOf(STRANGER.pubkey))
+      val theirs = (1..2).map { n -> BuzzEvents.issue("Theirs $n", repo = BuzzEvents.OTHER_REPO, createdAt = T0 + n) }
+      val myStatus = BuzzEvents.status(BuzzEvents.CLOSED, mine)
+      val theirStatuses = theirs.map { issue -> BuzzEvents.status(BuzzEvents.CLOSED, issue, createdAt = T0 + 100) }
+      val myAnnouncement = BuzzEvents.announcement()
+      val otherAnnouncements =
+        (1..2).map { n -> BuzzEvents.announcement(repo = BuzzEvents.OTHER_REPO, createdAt = T0 + n) }
+      it.store(*(listOf(mine, myStatus, myAnnouncement) + theirs + theirStatuses + otherAnnouncements).toTypedArray())
+      val conn = loggedIn(it)
+      // `a` is matched after the newest two issues are taken: neither is in this repository.
+      assertEquals(Answer(emptyList()), fetch(conn, NostrFilter(kinds = listOf(1621), tags = mapOf('a' to listOf(REPO.coordinate)))))
+      // `e` is part of the query.
+      assertEquals(Answer(listOf(myStatus)), fetch(conn, NostrFilter(kinds = listOf(1632), tags = mapOf('e' to listOf(mine.id)))))
+      // `d` is part of the query when every kind is 30000–39999.
+      assertEquals(
+        Answer(listOf(myAnnouncement)),
+        fetch(conn, NostrFilter(kinds = listOf(30617), tags = mapOf('d' to listOf(REPO.id)))),
+      )
+      // One `p` is part of the query; two are matched after the cut.
+      val stranger = STRANGER.pubkey
+      assertEquals(Answer(listOf(mine)), fetch(conn, NostrFilter(kinds = listOf(1621), tags = mapOf('p' to listOf(stranger)))))
+      assertEquals(
+        Answer(emptyList()),
+        fetch(conn, NostrFilter(kinds = listOf(1621), tags = mapOf('p' to listOf(stranger, BuzzEvents.AUTHOR.pubkey)))),
+      )
+    }
+  }
+
+  @Test
   fun eachFilterIsItsOwnQueryWithItsOwnLimit() {
     val issues = (0 until 3).map { BuzzEvents.issue("Issue $it", createdAt = T0 + it) }
     val statuses = (0 until 2).map { BuzzEvents.status(BuzzEvents.CLOSED, issues[0], createdAt = T0 + 10 + it) }
@@ -266,6 +298,26 @@ class FakeBuzzRelayTest {
     relay.store(BuzzEvents.issue("Lost"))
     relay.failQueries()
     assertEquals(Answer(emptyList()), fetch(loggedIn(), NostrFilter(kinds = listOf(1621))))
+  }
+
+  @Test
+  fun aWithheldEndLeavesTheRequestOpen() {
+    val issue = BuzzEvents.issue("Sent")
+    relay.store(issue)
+    relay.withholdEose()
+    val conn = loggedIn()
+    assertEquals(SubscribeResult.Sent, conn.subscribe("open", listOf(NostrFilter(kinds = listOf(1621))), TIMEOUT))
+    assertEquals(RelayMessage.Event("open", issue), conn.receive(TIMEOUT))
+    assertEquals(null, conn.receive(Duration.ofMillis(300)))
+  }
+
+  @Test
+  fun aRelayCanHangUpOnARequest() {
+    relay.hangUpOnRequest()
+    val conn = loggedIn()
+    assertEquals(SubscribeResult.Sent, conn.subscribe("gone", listOf(NostrFilter(kinds = listOf(1621))), TIMEOUT))
+    assertEquals(null, conn.receive(TIMEOUT))
+    assertTrue(conn.hasFailed())
   }
 
   // The wire

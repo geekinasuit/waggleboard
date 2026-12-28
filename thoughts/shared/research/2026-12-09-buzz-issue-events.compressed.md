@@ -70,7 +70,7 @@ delete: no CLI command; relay accepts kind 5 ["e",issue] from author|human ownin
 3 e tags on issues|statuses gate visibility(crates/buzz-db/src/store/git_visibility.rs): follows every e w/ marker absent|""|root|reply; target missing on relay|not NIP-34→event hidden; ≤16 deep, ≤128 events total; other markers|tag names not followed, EXCEPT `q` on a 1631(any marker)
 4 a tags too: two repos→reader must see both
 5 only single-letter tags queryable→`depends-on` not; reverse lookup=fetch all + invert; #7052 "indexed" claim wrong for the relay
-6 #t filtered after page limit→may come back short|empty; #e,#a before limit(req.rs:1478)→query by those; old's comment re #a out of date
+6 #t filtered after page limit→may come back short|empty; #e,#a before limit(req.rs:1478)→query by those; old's comment re #a out of date for buzz main here, NOT for older buzz: @ef2aa1ae(2026-09-19, geekinasuit's relay) #a matched after limit(roadmap R-9)
 7 timestamps ±15min(:2810)→no backdated import
 8 private repo hidden 2 ways: NIP-34 kinds by repo filter(git_visibility.rs, passes all others); kinds that must carry `h`(requires_h_channel_scope :939; 9 chat, 45001|45003 forum) readable only by that channel's readers. 1|30023|30078 get neither: can't be tied to a channel(is_global_only_kind :849), not author-only
 

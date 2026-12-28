@@ -10,17 +10,30 @@ data class RepoAddress(val owner: String, val id: String) {
     get() = "30617:$owner:$id"
 }
 
+/** The NIP-34 event kinds a board is built from. */
+object Kinds {
+  const val ANNOUNCEMENT = 30617
+  const val ISSUE = 1621
+  const val OPEN = 1630
+  const val RESOLVED = 1631
+  const val CLOSED = 1632
+  const val DRAFT = 1633
+
+  /** The status kinds, in kind order. */
+  val STATUSES: List<Int> = listOf(OPEN, RESOLVED, CLOSED, DRAFT)
+}
+
 /**
  * A board column. [published] is the status kind a client that ignores waggleboard's `state` tag sees
  * (the schema plan's state table); the order of the entries is the order of the columns.
  */
 enum class State(val tagValue: String, val published: Int) {
-  TRIAGE("triage", 1633),
-  TODO("todo", 1630),
-  IN_PROGRESS("in-progress", 1630),
-  IN_REVIEW("in-review", 1630),
-  DONE("done", 1631),
-  CANCELLED("cancelled", 1632);
+  TRIAGE("triage", Kinds.DRAFT),
+  TODO("todo", Kinds.OPEN),
+  IN_PROGRESS("in-progress", Kinds.OPEN),
+  IN_REVIEW("in-review", Kinds.OPEN),
+  DONE("done", Kinds.RESOLVED),
+  CANCELLED("cancelled", Kinds.CLOSED);
 
   companion object {
     fun fromTagValue(value: String): State? = entries.firstOrNull { it.tagValue == value }
