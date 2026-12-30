@@ -202,12 +202,12 @@ class CliTest {
     assertTrue(page, page.contains("Reported"))
     assertEquals("waggleboard: serving http://127.0.0.1:$port/\n", out.toString(Charsets.UTF_8))
     // Stopped once whileServing returned.
-    assertTrue(runCatching { Socket(InetAddress.getLoopbackAddress(), port).close() }.isFailure)
+    assertTrue(runCatching { Socket(InetAddress.getByName("127.0.0.1"), port).close() }.isFailure)
   }
 
   @Test
   fun aPortInUseExitsOneAndSaysWhy() {
-    ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { taken ->
+    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { taken ->
       val status = run("serve", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", keyFile(), "--port", "${taken.localPort}")
       assertEquals(1, status)
       assertTrue(stderr(), stderr().contains("could not listen on 127.0.0.1:${taken.localPort}"))

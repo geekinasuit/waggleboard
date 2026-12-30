@@ -45,7 +45,11 @@ class RelayBoards(private val reader: RelayReader, private val repo: RepoAddress
  * with the operator's key. A request a browser marks as sent from another page (an `Origin` other
  * than this server's, or a `Sec-Fetch-Site` other than `none` or `same-origin`) is refused with 403
  * too: such a page cannot read the answer, but could make the server read the relay over and over.
- * Requests are served one at a time.
+ * This relies on the browser sending those headers, as current browsers do (Fetch Metadata: Chrome
+ * 76, Firefox 90, Safari 16.4 and later); an older browser's cross-site image request carries
+ * neither and is served. Following a link here from another site is refused the same way, so the
+ * address is opened by typing it, from a bookmark, or from the terminal. Requests are served one
+ * at a time.
  *
  * Not guarded: a program on the same machine, which can send any headers. Every user of the machine
  * can read the board this way; M1 runs on the operator's own machine (roadmap D-4).
@@ -74,7 +78,7 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
     private fun serve(exchange: HttpExchange, source: BoardSource) {
       try {
         val port = exchange.localAddress.port
-        val ownOrigins = setOf("http://127.0.0.1:$port", "http://localhost:$port")
+        val ownOrigins = ownOrigins(port)
         val host = exchange.requestHeaders.getFirst("Host")
         val origin = exchange.requestHeaders.getFirst("Origin")
         val fetchSite = exchange.requestHeaders.getFirst("Sec-Fetch-Site")
@@ -83,7 +87,7 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
           // A page elsewhere can make the browser send a GET here with the right Host; it cannot
           // read the answer, but must not start a relay read with the operator's key either.
           (origin != null && origin !in ownOrigins) || (fetchSite != null && fetchSite !in OWN_FETCH_SITES) ->
-            send(exchange, 403, TEXT, "waggleboard: not from this server's page\n")
+            send(exchange, 403, TEXT, "waggleboard: refused a request from another page; open http://127.0.0.1:$port/ directly\n")
           exchange.requestURI.rawPath !in PATHS -> send(exchange, 404, TEXT, "waggleboard: no such page\n")
           exchange.requestMethod != "GET" -> {
             exchange.responseHeaders.set("Allow", "GET")
@@ -117,6 +121,15 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
       }
       exchange.sendResponseHeaders(status, bytes.size.toLong())
       exchange.responseBody.write(bytes)
+    }
+
+    /**
+     * This server's origins, as a browser writes them in `Origin` and, without the scheme, in `Host`.
+     * A browser leaves out HTTP's default port, 80.
+     */
+    internal fun ownOrigins(port: Int): Set<String> {
+      val authorities = setOf("127.0.0.1:$port", "localhost:$port") + if (port == 80) setOf("127.0.0.1", "localhost") else emptySet()
+      return authorities.map { "http://$it" }.toSet()
     }
 
     private val PATHS = setOf("/", "/api/board")

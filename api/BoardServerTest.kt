@@ -128,6 +128,16 @@ class BoardServerTest {
   }
 
   @Test
+  fun onPort80TheAddressMayLeaveOutThePort() {
+    // A browser writes http://127.0.0.1:80/ as Host 127.0.0.1 and Origin http://127.0.0.1.
+    assertEquals(
+      setOf("http://127.0.0.1:80", "http://localhost:80", "http://127.0.0.1", "http://localhost"),
+      BoardServer.ownOrigins(80),
+    )
+    assertEquals(setOf("http://127.0.0.1:7317", "http://localhost:7317"), BoardServer.ownOrigins(7317))
+  }
+
+  @Test
   fun listensOnIpv4LoopbackOnly() {
     // The address printed and the Host accepted are 127.0.0.1, whatever the JVM prefers.
     assertEquals("127.0.0.1", start().address.address.hostAddress)
