@@ -25,7 +25,12 @@ object Cli {
   private const val USAGE =
     "usage: waggleboard board --relay <ws:// or wss:// URL> --repo <owner pubkey>:<repo id> --key-file <path>"
 
-  private val FLAGS = setOf("--relay", "--repo", "--key-file")
+  /** The flags each command takes: all of [required], any of [optional]. */
+  private class Flags(val required: Set<String>, val optional: Set<String> = emptySet()) {
+    val all = required + optional
+  }
+
+  private val COMMANDS = mapOf("board" to Flags(setOf("--relay", "--repo", "--key-file")))
   private val PUBKEY = Regex("[0-9a-f]{64}")
 
   /** Runs the command in [args]; a relative `--key-file` is taken from [workingDir]. Returns the exit status. */
@@ -60,19 +65,20 @@ object Cli {
   private class UsageError(message: String) : Exception(message)
 
   private fun parse(args: List<String>, workingDir: Path): Command {
-    if (args.firstOrNull() != "board") usage(if (args.isEmpty()) "no command given" else "unknown command '${args[0]}'")
+    if (args.isEmpty()) usage("no command given")
+    val flags = COMMANDS[args[0]] ?: usage("unknown command '${args[0]}'")
     val values = mutableMapOf<String, String>()
     var i = 1
     while (i < args.size) {
       val flag = args[i]
-      if (flag !in FLAGS) usage("unknown argument '$flag'")
+      if (flag !in flags.all) usage("unknown argument '$flag'")
       if (flag in values) usage("$flag given twice")
       if (i + 1 >= args.size || args[i + 1].startsWith("--")) usage("$flag needs a value")
       if (args[i + 1].isEmpty()) usage("$flag is empty")
       values[flag] = args[i + 1]
       i += 2
     }
-    for (flag in FLAGS) if (flag !in values) usage("$flag is required")
+    for (flag in flags.required) if (flag !in values) usage("$flag is required")
     val relay = values.getValue("--relay")
     val uri = try { URI(relay) } catch (e: URISyntaxException) { usage("--relay is not a URL: ${e.reason}") }
     if ((uri.scheme != "ws" && uri.scheme != "wss") || uri.host == null) usage("--relay is a ws:// or wss:// URL with a host")
