@@ -78,8 +78,9 @@ object Cli {
     if ((uri.scheme != "ws" && uri.scheme != "wss") || uri.host == null) usage("--relay is a ws:// or wss:// URL with a host")
     if (uri.port != -1 && uri.port !in 1..65535) usage("--relay's port is not 1 to 65535")
     if (uri.fragment != null) usage("--relay may not have a #fragment")
-    // The relay's URL appears in error messages, so it may not carry a password.
+    // The relay's URL appears in error messages, so it may not carry a password or a token.
     if (uri.userInfo != null) usage("--relay may not carry a user name or password")
+    if (uri.rawQuery != null) usage("--relay may not have a ?query")
     val repo = repo(values.getValue("--repo"))
     val keyFile = workingDir.resolve(values.getValue("--key-file"))
     val reader =

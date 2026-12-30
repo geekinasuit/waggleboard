@@ -130,6 +130,14 @@ class RelayReaderTest {
   }
 
   @Test
+  fun failsWhenTheOwnersOnlyAnnouncementIsForged() {
+    // The owner's pubkey and the right `d` tag, but a signature the owner never made: the core drops it.
+    val forged = announcement.copy(sig = "0".repeat(128))
+    relay.store(forged, BuzzEvents.issue("Orphan"))
+    assertFailure(reader().read(REPO), "no announcement")
+  }
+
+  @Test
   fun aFailedQueryIsNotReadAsAnEmptyRepository() {
     relay.store(announcement, BuzzEvents.issue("Hidden"))
     relay.failQueries()

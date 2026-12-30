@@ -113,6 +113,7 @@ class CliTest {
         listOf("board", "--relay", "ws://127.0.0.1:0", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws://127.0.0.1/#part", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws://name:secret@127.0.0.1", "--repo", repo, "--key-file", key),
+        listOf("board", "--relay", "ws://127.0.0.1/?token=secret", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws://", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws:///relay", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws://exa mple", "--repo", repo, "--key-file", key),

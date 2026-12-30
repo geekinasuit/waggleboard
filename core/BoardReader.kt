@@ -22,8 +22,7 @@ import com.geekinasuit.agency.nostr.verify
  */
 object BoardReader {
   fun read(repo: RepoAddress, events: Collection<NostrEvent>): Board {
-    val verified =
-      events.filter { buzzParses(it) && (BuzzEventId.verifies(it) || it.verify()) }.distinctBy { it.id }
+    val verified = events.filter(::accepts).distinctBy { it.id }
     val trustedForRepo = setOf(repo.owner) + maintainers(repo, verified)
     val statuses = verified.filter { it.kind in STATUS_KINDS }
 
@@ -100,6 +99,17 @@ object BoardReader {
     } else {
       current
     }
+
+  /**
+   * Whether [read] would find [repo] announced in [events]: an event it accepts that
+   * [RepoAddress.isAnnouncedBy]. A board read without one has no maintainers and may be of a
+   * repository that is not there.
+   */
+  fun isAnnounced(repo: RepoAddress, events: Collection<NostrEvent>): Boolean =
+    events.any { accepts(it) && repo.isAnnouncedBy(it) }
+
+  /** Whether [read] uses [event] at all: Buzz's parser takes it and its signature verifies. */
+  private fun accepts(event: NostrEvent): Boolean = buzzParses(event) && (BuzzEventId.verifies(event) || event.verify())
 
   /**
    * Whether the Buzz app's event parser accepts [event] (`wireEvent`, src/features/relay/events.ts): a
