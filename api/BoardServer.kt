@@ -42,7 +42,13 @@ class RelayBoards(private val reader: RelayReader, private val repo: RepoAddress
  * Every other path is 404 and every other method 405. A request whose `Host` is not this server's own
  * address (`127.0.0.1:<port>` or `localhost:<port>`) is refused with 403: otherwise any web page the
  * operator opens could rebind its own name to 127.0.0.1 and read the board, which the server reads
- * with the operator's key. Requests are served one at a time.
+ * with the operator's key. A request a browser marks as sent from another page (an `Origin` other
+ * than this server's, or a `Sec-Fetch-Site` other than `none` or `same-origin`) is refused with 403
+ * too: such a page cannot read the answer, but could make the server read the relay over and over.
+ * Requests are served one at a time.
+ *
+ * Not guarded: a program on the same machine, which can send any headers. Every user of the machine
+ * can read the board this way; M1 runs on the operator's own machine (roadmap D-4).
  */
 class BoardServer private constructor(private val server: HttpServer) : AutoCloseable {
   /** The address the server listens on; its port is the one chosen when started with port 0. */
@@ -57,7 +63,9 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
 
     /** Listens on 127.0.0.1 at [port] (0 for any free port). Throws if the port cannot be had. */
     fun start(port: Int, source: BoardSource): BoardServer {
-      val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0)
+      // 127.0.0.1 by number: the JVM's loopback address is ::1 when it prefers IPv6, and the address
+      // printed and the Host accepted are 127.0.0.1.
+      val server = HttpServer.create(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), port), 0)
       server.createContext("/") { exchange -> exchange.use { serve(it, source) } }
       server.start()
       return BoardServer(server)
@@ -66,9 +74,16 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
     private fun serve(exchange: HttpExchange, source: BoardSource) {
       try {
         val port = exchange.localAddress.port
+        val ownOrigins = setOf("http://127.0.0.1:$port", "http://localhost:$port")
         val host = exchange.requestHeaders.getFirst("Host")
+        val origin = exchange.requestHeaders.getFirst("Origin")
+        val fetchSite = exchange.requestHeaders.getFirst("Sec-Fetch-Site")
         when {
-          host != "127.0.0.1:$port" && host != "localhost:$port" -> send(exchange, 403, TEXT, "waggleboard: not this server's address\n")
+          "http://$host" !in ownOrigins -> send(exchange, 403, TEXT, "waggleboard: not this server's address\n")
+          // A page elsewhere can make the browser send a GET here with the right Host; it cannot
+          // read the answer, but must not start a relay read with the operator's key either.
+          (origin != null && origin !in ownOrigins) || (fetchSite != null && fetchSite !in OWN_FETCH_SITES) ->
+            send(exchange, 403, TEXT, "waggleboard: not from this server's page\n")
           exchange.requestURI.rawPath !in PATHS -> send(exchange, 404, TEXT, "waggleboard: no such page\n")
           exchange.requestMethod != "GET" -> {
             exchange.responseHeaders.set("Allow", "GET")
@@ -95,7 +110,7 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
       val bytes = body.toByteArray(Charsets.UTF_8)
       exchange.responseHeaders.apply {
         set("Content-Type", type)
-        set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
+        set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
         set("X-Content-Type-Options", "nosniff")
         set("Cache-Control", "no-store")
         set("Referrer-Policy", "no-referrer")
@@ -105,6 +120,9 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
     }
 
     private val PATHS = setOf("/", "/api/board")
+
+    /** `Sec-Fetch-Site` values of a request the operator made: typed or bookmarked, or from this page. */
+    private val OWN_FETCH_SITES = setOf("none", "same-origin")
     private const val TEXT = "text/plain; charset=utf-8"
     private const val JSON = "application/json; charset=utf-8"
     private const val HTML = "text/html; charset=utf-8"

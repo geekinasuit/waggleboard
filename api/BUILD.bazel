@@ -22,6 +22,8 @@ kt_jvm_test(
     name = "board_server_test",
     size = "small",
     srcs = ["BoardServerTest.kt"],
+    # Preferring IPv6 makes the JVM's loopback address ::1, so the test sees a server that binds it.
+    jvm_flags = ["-Djava.net.preferIPv6Addresses=true"],
     test_class = "com.geekinasuit.waggleboard.api.BoardServerTest",
     deps = [
         ":api",

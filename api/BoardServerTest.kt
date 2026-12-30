@@ -56,7 +56,7 @@ class BoardServerTest {
     assertEquals("text/html; charset=utf-8", response.headers().firstValue("content-type").get())
     assertTrue(response.body().contains("Später: café ☕"))
     assertTrue(response.body().contains("buzz://issue?"))
-    assertEquals("default-src 'none'; style-src 'unsafe-inline'", response.headers().firstValue("content-security-policy").get())
+    assertTrue(response.headers().firstValue("content-security-policy").get().startsWith("default-src 'none'; style-src 'unsafe-inline'"))
     assertEquals("nosniff", response.headers().firstValue("x-content-type-options").get())
     assertEquals("no-store", response.headers().firstValue("cache-control").get())
   }
@@ -112,9 +112,31 @@ class BoardServerTest {
   }
 
   @Test
-  fun listensOnlyOnLoopback() {
+  fun refusesARequestFromAnotherSite() {
+    // A page elsewhere can make the browser send a GET here with the right Host (an image, a
+    // no-cors fetch). It cannot read the answer, but it would start a relay read with the operator's key.
+    relay.store(BuzzEvents.announcement())
     start()
-    assertTrue(server!!.address.address.isLoopbackAddress)
+    val host = "Host: 127.0.0.1:${port()}"
+    for (header in listOf("Sec-Fetch-Site: cross-site", "Sec-Fetch-Site: same-site", "Origin: https://evil.example", "Origin: http://127.0.0.1:1", "Origin: null")) {
+      assertTrue(header, rawStatusLine(host, header).contains(" 403 "))
+    }
+    assertEquals(0, relay.requests().size)
+    for (header in listOf("Sec-Fetch-Site: same-origin", "Sec-Fetch-Site: none", "Origin: http://127.0.0.1:${port()}", "Origin: http://localhost:${port()}")) {
+      assertTrue(header, rawStatusLine(host, header).contains(" 200 "))
+    }
+  }
+
+  @Test
+  fun listensOnIpv4LoopbackOnly() {
+    // The address printed and the Host accepted are 127.0.0.1, whatever the JVM prefers.
+    assertEquals("127.0.0.1", start().address.address.hostAddress)
+  }
+
+  @Test
+  fun mayNotBeFramed() {
+    relay.store(BuzzEvents.announcement())
+    assertTrue(get("/").headers().firstValue("content-security-policy").get().contains("frame-ancestors 'none'"))
   }
 
   @Test
@@ -135,9 +157,10 @@ class BoardServerTest {
     client.send(HttpRequest.newBuilder(url(path)).GET().build(), HttpResponse.BodyHandlers.ofString(Charsets.UTF_8))
 
   /** Java's HTTP client will not set Host, so this one writes the request itself. */
-  private fun rawStatusLine(hostHeader: String?): String =
-    Socket(InetAddress.getLoopbackAddress(), port()).use { socket ->
-      val request = "GET /api/board HTTP/1.1\r\n" + (hostHeader?.let { "$it\r\n" } ?: "") + "Connection: close\r\n\r\n"
+  private fun rawStatusLine(hostHeader: String?, vararg headers: String): String =
+    Socket(InetAddress.getByName("127.0.0.1"), port()).use { socket ->
+      val request =
+        "GET /api/board HTTP/1.1\r\n" + (hostHeader?.let { "$it\r\n" } ?: "") + headers.joinToString("") { "$it\r\n" } + "Connection: close\r\n\r\n"
       socket.getOutputStream().write(request.toByteArray(Charsets.US_ASCII))
       socket.getInputStream().bufferedReader(Charsets.US_ASCII).readLine()
     }

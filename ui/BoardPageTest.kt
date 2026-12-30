@@ -67,6 +67,13 @@ class BoardPageTest {
   }
 
   @Test
+  fun aTitleIsShownAsWrittenWhateverItsLinesStartWith() {
+    val title = "Important\n  |not urgent\n|also"
+    assertTrue(BoardPage.render(board("waggle-test", "todo" to listOf(card(idA, title)))).contains(title))
+    assertTrue(BoardPage.error("first\n  |second").contains("first\n  |second"))
+  }
+
+  @Test
   fun aCardWithoutATitleSaysSo() {
     assertTrue(BoardPage.render(board("waggle-test", "todo" to listOf(card(idA, "")))).contains("(no title)"))
   }
