@@ -74,6 +74,11 @@ object Cli {
       }
     return server.use {
       out.println("waggleboard: serving http://127.0.0.1:${it.address.port}/")
+      // Unprinted, the address (any free port, with --port 0) is unknown to whoever started this.
+      if (out.checkError()) {
+        err.println("waggleboard: could not write the address it serves; stopping")
+        return@use 1
+      }
       whileServing(it)
       0
     }

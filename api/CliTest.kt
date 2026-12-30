@@ -206,6 +206,23 @@ class CliTest {
   }
 
   @Test
+  fun anAddressThatCannotBeWrittenStopsTheServer() {
+    relay.store(BuzzEvents.announcement())
+    val broken = PrintStream(object : OutputStream() { override fun write(b: Int) = throw IOException("pipe closed") }, true)
+    var served = false
+    val status =
+      Cli.run(
+        listOf("serve", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", keyFile(), "--port", "0"),
+        broken,
+        PrintStream(err, true, Charsets.UTF_8),
+        whileServing = { served = true },
+      )
+    assertEquals(1, status)
+    assertFalse(served)
+    assertTrue(stderr(), stderr().contains("could not write the address"))
+  }
+
+  @Test
   fun aPortInUseExitsOneAndSaysWhy() {
     ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { taken ->
       val status = run("serve", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", keyFile(), "--port", "${taken.localPort}")
