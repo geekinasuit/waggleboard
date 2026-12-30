@@ -7,6 +7,8 @@ import com.geekinasuit.waggleboard.relay.RelayReader
 import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.PrintStream
+import java.net.URI
+import java.net.URISyntaxException
 import java.nio.file.Path
 import kotlin.system.exitProcess
 
@@ -15,8 +17,9 @@ import kotlin.system.exitProcess
  *
  * `waggleboard board --relay <ws:// or wss:// URL> --repo <owner pubkey>:<repo id> --key-file <path>`
  * reads the repository's events from the relay, logged in with the key in the file ([KeyFile]), and
- * prints the board as JSON ([BoardJson]). Exit status: 0 on success, 1 when the read fails (the
- * reason on stderr), 2 for a command line it does not take.
+ * prints the board as JSON ([BoardJson]). Exit status: 0 on success, 1 when the read or the write
+ * of the board fails (the reason on stderr), 2 for a command line it does not take. A flag's value
+ * may not be empty or another flag, so a key file whose name is a flag is given as `./--repo`.
  */
 object Cli {
   private const val USAGE =
@@ -37,7 +40,13 @@ object Cli {
     return when (val read = command.reader.read(command.repo)) {
       is RelayReader.Read.Events -> {
         out.println(BoardJson.of(BoardReader.read(command.repo, read.events)))
-        0
+        // PrintStream keeps write errors to itself; a board that did not reach its reader is a failure.
+        if (out.checkError()) {
+          err.println("waggleboard: could not write the board")
+          1
+        } else {
+          0
+        }
       }
       is RelayReader.Read.Failed -> {
         err.println("waggleboard: ${read.reason}")
@@ -58,16 +67,20 @@ object Cli {
       val flag = args[i]
       if (flag !in FLAGS) usage("unknown argument '$flag'")
       if (flag in values) usage("$flag given twice")
-      if (i + 1 >= args.size) usage("$flag needs a value")
+      if (i + 1 >= args.size || args[i + 1] in FLAGS) usage("$flag needs a value")
+      if (args[i + 1].isEmpty()) usage("$flag is empty")
       values[flag] = args[i + 1]
       i += 2
     }
     for (flag in FLAGS) if (flag !in values) usage("$flag is required")
+    val relay = values.getValue("--relay")
+    val uri = try { URI(relay) } catch (e: URISyntaxException) { usage("--relay is not a URL: ${e.reason}") }
+    if ((uri.scheme != "ws" && uri.scheme != "wss") || uri.host == null) usage("--relay is a ws:// or wss:// URL with a host")
     val repo = repo(values.getValue("--repo"))
     val keyFile = workingDir.resolve(values.getValue("--key-file"))
     val reader =
       try {
-        RelayReader(values.getValue("--relay"), { KeyFile.read(keyFile) })
+        RelayReader(relay, { KeyFile.read(keyFile) })
       } catch (e: IllegalArgumentException) {
         usage(e.message ?: "bad --relay")
       }

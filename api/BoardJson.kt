@@ -14,7 +14,8 @@ import kotlinx.serialization.json.putJsonObject
  * `{"repo": {"owner", "id"}, "columns": [{"state", "cards": [{"id", "author", "createdAt", "title"}]}]}`.
  * Columns come in board order, every one present even when empty; `state` is the `state` tag's value
  * (`triage`, `todo`, `in-progress`, `in-review`, `done`, `cancelled`). Cards come in board order;
- * `id` and `author` are the issue event's id and pubkey, `createdAt` its Unix time.
+ * `id` and `author` are the issue event's id and pubkey, `createdAt` its Unix time (a JSON number).
+ * Fields may be added; a reader ignores those it does not know.
  */
 object BoardJson {
   fun of(board: Board): JsonObject = buildJsonObject {

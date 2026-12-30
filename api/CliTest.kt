@@ -7,6 +7,8 @@ import com.geekinasuit.waggleboard.core.testing.BuzzEvents.REPO
 import com.geekinasuit.waggleboard.core.testing.BuzzEvents.T0
 import com.geekinasuit.waggleboard.relay.testing.FakeBuzzRelay
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.Path
@@ -19,6 +21,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,6 +75,7 @@ class CliTest {
     assertEquals(fixed.id, card.getValue("id").jsonPrimitive.content)
     assertEquals(fixed.pubkey, card.getValue("author").jsonPrimitive.content)
     assertEquals(fixed.createdAt, card.getValue("createdAt").jsonPrimitive.long)
+    assertFalse("createdAt is a JSON number", card.getValue("createdAt").jsonPrimitive.isString)
   }
 
   @Test
@@ -98,6 +102,13 @@ class CliTest {
         listOf("board", "--relay", relay.url, "--repo", "${REPO.owner}:", "--key-file", key),
         listOf("board", "--relay", relay.url, "--repo", repo, "--key-file", key, "--extra"),
         listOf("board", "--relay", relay.url, "--relay", relay.url, "--repo", repo, "--key-file", key),
+        listOf("board", "--relay"),
+        listOf("board", "--relay", relay.url, "--repo", repo, "--key-file"),
+        listOf("board", "--relay", relay.url, "--repo", repo, "--key-file", "--repo"),
+        listOf("board", "--relay", relay.url, "--repo", repo, "--key-file", ""),
+        listOf("board", "--relay", "ws://", "--repo", repo, "--key-file", key),
+        listOf("board", "--relay", "ws:///relay", "--repo", repo, "--key-file", key),
+        listOf("board", "--relay", "ws://exa mple", "--repo", repo, "--key-file", key),
       )
     for (args in bad) {
       out.reset()
@@ -116,6 +127,20 @@ class CliTest {
     assertEquals(stderr(), 0, run("board", "--relay", relay.url, "--repo", "${repo.owner}:a:b", "--key-file", keyFile()))
     val board = Json.parseToJsonElement(out.toString(Charsets.UTF_8)).jsonObject
     assertEquals("a:b", board.getValue("repo").jsonObject.getValue("id").jsonPrimitive.content)
+  }
+
+  @Test
+  fun aBoardThatCannotBeWrittenExitsOne() {
+    relay.store(BuzzEvents.announcement())
+    val broken = PrintStream(object : OutputStream() { override fun write(b: Int) = throw IOException("disk full") }, true)
+    val status =
+      Cli.run(
+        listOf("board", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", keyFile()),
+        broken,
+        PrintStream(err, true, Charsets.UTF_8),
+      )
+    assertEquals(1, status)
+    assertTrue(stderr(), stderr().contains("could not write the board"))
   }
 
   @Test
