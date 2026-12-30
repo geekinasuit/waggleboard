@@ -8,6 +8,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.util.Locale
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -77,17 +78,10 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
 
     private fun serve(exchange: HttpExchange, source: BoardSource) {
       try {
-        val port = exchange.localAddress.port
-        val ownOrigins = ownOrigins(port)
-        val host = exchange.requestHeaders.getFirst("Host")
-        val origin = exchange.requestHeaders.getFirst("Origin")
-        val fetchSite = exchange.requestHeaders.getFirst("Sec-Fetch-Site")
+        val headers = exchange.requestHeaders
+        val refusal = refusal(exchange.localAddress.port, headers.getFirst("Host"), headers.getFirst("Origin"), headers.getFirst("Sec-Fetch-Site"))
         when {
-          "http://$host" !in ownOrigins -> send(exchange, 403, TEXT, "waggleboard: not this server's address\n")
-          // A page elsewhere can make the browser send a GET here with the right Host; it cannot
-          // read the answer, but must not start a relay read with the operator's key either.
-          (origin != null && origin !in ownOrigins) || (fetchSite != null && fetchSite !in OWN_FETCH_SITES) ->
-            send(exchange, 403, TEXT, "waggleboard: refused a request from another page; open http://127.0.0.1:$port/ directly\n")
+          refusal != null -> send(exchange, 403, TEXT, refusal)
           exchange.requestURI.rawPath !in PATHS -> send(exchange, 404, TEXT, "waggleboard: no such page\n")
           exchange.requestMethod != "GET" -> {
             exchange.responseHeaders.set("Allow", "GET")
@@ -124,10 +118,27 @@ class BoardServer private constructor(private val server: HttpServer) : AutoClos
     }
 
     /**
+     * Why a request to this server on [port] with these headers is refused, or null when it is not:
+     * a [host] that is not this server's address, or an [origin] or [fetchSite] marking it as sent
+     * from another page. A page elsewhere can make the browser send a GET here with the right Host;
+     * it cannot read the answer, but must not start a relay read with the operator's key either.
+     * Host names are compared regardless of case.
+     */
+    internal fun refusal(port: Int, host: String?, origin: String?, fetchSite: String?): String? {
+      val own = ownOrigins(port)
+      return when {
+        host == null || "http://${host.lowercase(Locale.ROOT)}" !in own -> "waggleboard: not this server's address\n"
+        (origin != null && origin.lowercase(Locale.ROOT) !in own) || (fetchSite != null && fetchSite !in OWN_FETCH_SITES) ->
+          "waggleboard: refused a request from another page; open http://127.0.0.1:$port/ directly\n"
+        else -> null
+      }
+    }
+
+    /**
      * This server's origins, as a browser writes them in `Origin` and, without the scheme, in `Host`.
      * A browser leaves out HTTP's default port, 80.
      */
-    internal fun ownOrigins(port: Int): Set<String> {
+    private fun ownOrigins(port: Int): Set<String> {
       val authorities = setOf("127.0.0.1:$port", "localhost:$port") + if (port == 80) setOf("127.0.0.1", "localhost") else emptySet()
       return authorities.map { "http://$it" }.toSet()
     }

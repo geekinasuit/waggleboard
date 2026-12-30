@@ -129,12 +129,20 @@ class BoardServerTest {
 
   @Test
   fun onPort80TheAddressMayLeaveOutThePort() {
-    // A browser writes http://127.0.0.1:80/ as Host 127.0.0.1 and Origin http://127.0.0.1.
-    assertEquals(
-      setOf("http://127.0.0.1:80", "http://localhost:80", "http://127.0.0.1", "http://localhost"),
-      BoardServer.ownOrigins(80),
-    )
-    assertEquals(setOf("http://127.0.0.1:7317", "http://localhost:7317"), BoardServer.ownOrigins(7317))
+    // A browser writes http://127.0.0.1:80/ as Host 127.0.0.1 and Origin http://127.0.0.1. Port 80
+    // cannot be bound in a test, so this asks the request check directly.
+    for (host in listOf("127.0.0.1", "localhost", "127.0.0.1:80", "localhost:80")) {
+      assertEquals(host, null, BoardServer.refusal(80, host, "http://$host", "same-origin"))
+    }
+    for (host in listOf("127.0.0.1", "localhost")) {
+      assertTrue(host, BoardServer.refusal(7317, host, null, null) != null)
+    }
+  }
+
+  @Test
+  fun aHostNameMatchesWhateverItsCase() {
+    assertEquals(null, BoardServer.refusal(7317, "LOCALHOST:7317", "http://LocalHost:7317", "none"))
+    assertTrue(BoardServer.refusal(7317, "EVIL.example:7317", null, null) != null)
   }
 
   @Test
