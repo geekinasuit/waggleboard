@@ -1,0 +1,22 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
+
+# The board's HTML. It reads only the API's board document (api/BoardJson.kt), never core or relay:
+# "ui talks only to api" (architecture plan, Shape).
+kt_jvm_library(
+    name = "ui",
+    srcs = ["BoardPage.kt"],
+    visibility = ["//visibility:public"],
+    deps = ["@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm"],
+)
+
+kt_jvm_test(
+    name = "board_page_test",
+    size = "small",
+    srcs = ["BoardPageTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.ui.BoardPageTest",
+    deps = [
+        ":ui",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+    ],
+)
