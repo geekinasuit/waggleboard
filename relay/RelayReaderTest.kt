@@ -122,6 +122,22 @@ class RelayReaderTest {
   }
 
   @Test
+  fun failsWhenTheOwnersOnlyAnnouncementIsNotOneTheCoreAccepts() {
+    // Matches the relay's `#d` query, but two `d` tags make it no announcement of REPO to the core.
+    val twoIds = OWNER.sign(T0, Kinds.ANNOUNCEMENT, listOf(listOf("d", REPO.id), listOf("d", "other")), "")
+    relay.store(twoIds, BuzzEvents.issue("Orphan"))
+    assertFailure(reader().read(REPO), "no announcement")
+  }
+
+  @Test
+  fun failsWhenTheOwnersOnlyAnnouncementIsForged() {
+    // The owner's pubkey and the right `d` tag, but a signature the owner never made: the core drops it.
+    val forged = announcement.copy(sig = "0".repeat(128))
+    relay.store(forged, BuzzEvents.issue("Orphan"))
+    assertFailure(reader().read(REPO), "no announcement")
+  }
+
+  @Test
   fun aFailedQueryIsNotReadAsAnEmptyRepository() {
     relay.store(announcement, BuzzEvents.issue("Hidden"))
     relay.failQueries()

@@ -1,5 +1,7 @@
 package com.geekinasuit.waggleboard.core
 
+import com.geekinasuit.agency.nostr.NostrEvent
+
 /**
  * A repository as NIP-34 addresses it: the owner's pubkey and the announcement's `d` tag. Every issue,
  * status and announcement the core reads is judged against one of these, the repository being viewed.
@@ -8,6 +10,16 @@ data class RepoAddress(val owner: String, val id: String) {
   /** The value of an `a` tag naming this repository: `30617:<owner>:<id>`. */
   val coordinate: String
     get() = "30617:$owner:$id"
+
+  /**
+   * Whether [event] announces this repository: kind 30617, signed by the owner, with exactly one
+   * nonempty `d` tag, equal to [id]. The Buzz app reads announcements the same way
+   * (src/features/repos/destinations.ts). Says nothing of the event's signature; that is checked apart.
+   */
+  fun isAnnouncedBy(event: NostrEvent): Boolean =
+    event.kind == Kinds.ANNOUNCEMENT &&
+      event.pubkey == owner &&
+      event.tags.filter { it.size >= 2 && it[0] == "d" && it[1].isNotEmpty() }.map { it[1] } == listOf(id)
 }
 
 /** The NIP-34 event kinds a board is built from. */

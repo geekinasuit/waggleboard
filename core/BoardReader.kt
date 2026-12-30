@@ -22,8 +22,7 @@ import com.geekinasuit.agency.nostr.verify
  */
 object BoardReader {
   fun read(repo: RepoAddress, events: Collection<NostrEvent>): Board {
-    val verified =
-      events.filter { buzzParses(it) && (BuzzEventId.verifies(it) || it.verify()) }.distinctBy { it.id }
+    val verified = events.filter(::accepts).distinctBy { it.id }
     val trustedForRepo = setOf(repo.owner) + maintainers(repo, verified)
     val statuses = verified.filter { it.kind in STATUS_KINDS }
 
@@ -44,16 +43,12 @@ object BoardReader {
   }
 
   /**
-   * The maintainers the owner's newest announcement of [repo] names: every value after the tag name in
-   * every `maintainers` tag that looks like a pubkey. The Buzz app reads them the same way
-   * (src/features/repos/destinations.ts): kind 30617, signed by the owner, exactly one `d` tag equal
-   * to the repository id, newest wins.
+   * The maintainers the owner's newest announcement of [repo] ([RepoAddress.isAnnouncedBy]) names:
+   * every value after the tag name in every `maintainers` tag that looks like a pubkey. The Buzz app
+   * reads them the same way (src/features/repos/destinations.ts), newest announcement winning.
    */
   private fun maintainers(repo: RepoAddress, events: List<NostrEvent>): Set<String> {
-    val announcement =
-      events
-        .filter { it.kind == ANNOUNCEMENT_KIND && it.pubkey == repo.owner && it.values("d") == listOf(repo.id) }
-        .reduceOrNull(::newer) ?: return emptySet()
+    val announcement = events.filter(repo::isAnnouncedBy).reduceOrNull(::newer) ?: return emptySet()
     return announcement.tags
       .filter { it.firstOrNull() == "maintainers" }
       .flatMap { it.drop(1) }
@@ -106,6 +101,17 @@ object BoardReader {
     }
 
   /**
+   * Whether [read] would find [repo] announced in [events]: an event it accepts that
+   * [RepoAddress.isAnnouncedBy]. A board read without one has no maintainers and may be of a
+   * repository that is not there.
+   */
+  fun isAnnounced(repo: RepoAddress, events: Collection<NostrEvent>): Boolean =
+    events.any { accepts(it) && repo.isAnnouncedBy(it) }
+
+  /** Whether [read] uses [event] at all: Buzz's parser takes it and its signature verifies. */
+  private fun accepts(event: NostrEvent): Boolean = buzzParses(event) && (BuzzEventId.verifies(event) || event.verify())
+
+  /**
    * Whether the Buzz app's event parser accepts [event] (`wireEvent`, src/features/relay/events.ts): a
    * `created_at` that is a non-negative JavaScript safe integer, a kind from 0 to 65535, and an id,
    * pubkey and signature in lowercase hex. The parser's checks on JSON types are met by [NostrEvent]'s
@@ -125,7 +131,6 @@ object BoardReader {
     tags.filter { it.size >= 2 && it[0] == name && it[1].isNotEmpty() }.map { it[1] }
 
   private const val ISSUE_KIND = Kinds.ISSUE
-  private const val ANNOUNCEMENT_KIND = Kinds.ANNOUNCEMENT
   private val KIND_STATE =
     mapOf(Kinds.OPEN to State.TODO, Kinds.RESOLVED to State.DONE, Kinds.CLOSED to State.CANCELLED, Kinds.DRAFT to State.TRIAGE)
   private val STATUS_KINDS = Kinds.STATUSES.toSet()

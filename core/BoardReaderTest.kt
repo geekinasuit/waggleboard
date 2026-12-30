@@ -175,6 +175,15 @@ class BoardReaderTest {
   }
 
   @Test
+  fun announcementWithASecondIdNamesNoMaintainers() {
+    // The Buzz app takes an announcement only with exactly one `d` tag.
+    val issue = issue("Maintained")
+    val twoIds =
+      OWNER.sign(T0, 30617, listOf(listOf("d", REPO.id), listOf("d", "other"), listOf("maintainers", MAINTAINER.pubkey)), "")
+    assertEquals(State.TODO, stateOf(issue, twoIds, status(CLOSED, issue, signer = MAINTAINER)))
+  }
+
+  @Test
   fun announcementOfAnotherRepositoryNamesNoMaintainers() {
     val issue = issue("Maintained")
     val other = announcement(repo = OTHER_REPO, maintainers = listOf(MAINTAINER.pubkey))
