@@ -1,0 +1,101 @@
+package com.geekinasuit.waggleboard.api
+
+import com.geekinasuit.waggleboard.core.BoardReader
+import com.geekinasuit.waggleboard.core.RepoAddress
+import com.geekinasuit.waggleboard.relay.KeyFile
+import com.geekinasuit.waggleboard.relay.RelayReader
+import java.io.FileDescriptor
+import java.io.FileOutputStream
+import java.io.PrintStream
+import java.nio.file.Path
+import kotlin.system.exitProcess
+
+/**
+ * The `waggleboard` command.
+ *
+ * `waggleboard board --relay <ws:// or wss:// URL> --repo <owner pubkey>:<repo id> --key-file <path>`
+ * reads the repository's events from the relay, logged in with the key in the file ([KeyFile]), and
+ * prints the board as JSON ([BoardJson]). Exit status: 0 on success, 1 when the read fails (the
+ * reason on stderr), 2 for a command line it does not take.
+ */
+object Cli {
+  private const val USAGE =
+    "usage: waggleboard board --relay <ws:// or wss:// URL> --repo <owner pubkey>:<repo id> --key-file <path>"
+
+  private val FLAGS = setOf("--relay", "--repo", "--key-file")
+  private val PUBKEY = Regex("[0-9a-f]{64}")
+
+  /** Runs the command in [args]; a relative `--key-file` is taken from [workingDir]. Returns the exit status. */
+  fun run(args: List<String>, out: PrintStream, err: PrintStream, workingDir: Path = Path.of("")): Int {
+    val command =
+      try {
+        parse(args, workingDir)
+      } catch (e: UsageError) {
+        err.println("${e.message}\n$USAGE")
+        return 2
+      }
+    return when (val read = command.reader.read(command.repo)) {
+      is RelayReader.Read.Events -> {
+        out.println(BoardJson.of(BoardReader.read(command.repo, read.events)))
+        0
+      }
+      is RelayReader.Read.Failed -> {
+        err.println("waggleboard: ${read.reason}")
+        1
+      }
+    }
+  }
+
+  private class Command(val reader: RelayReader, val repo: RepoAddress)
+
+  private class UsageError(message: String) : Exception(message)
+
+  private fun parse(args: List<String>, workingDir: Path): Command {
+    if (args.firstOrNull() != "board") usage(if (args.isEmpty()) "no command given" else "unknown command '${args[0]}'")
+    val values = mutableMapOf<String, String>()
+    var i = 1
+    while (i < args.size) {
+      val flag = args[i]
+      if (flag !in FLAGS) usage("unknown argument '$flag'")
+      if (flag in values) usage("$flag given twice")
+      if (i + 1 >= args.size) usage("$flag needs a value")
+      values[flag] = args[i + 1]
+      i += 2
+    }
+    for (flag in FLAGS) if (flag !in values) usage("$flag is required")
+    val repo = repo(values.getValue("--repo"))
+    val keyFile = workingDir.resolve(values.getValue("--key-file"))
+    val reader =
+      try {
+        RelayReader(values.getValue("--relay"), { KeyFile.read(keyFile) })
+      } catch (e: IllegalArgumentException) {
+        usage(e.message ?: "bad --relay")
+      }
+    return Command(reader, repo)
+  }
+
+  /** `<owner pubkey>:<repo id>`, split at the first colon: a pubkey has none, a repository id may. */
+  private fun repo(value: String): RepoAddress {
+    val colon = value.indexOf(':')
+    if (colon < 0) usage("--repo is <owner pubkey>:<repo id>")
+    val owner = value.substring(0, colon)
+    val id = value.substring(colon + 1)
+    if (!PUBKEY.matches(owner)) usage("--repo's owner is a pubkey written as 64 lowercase hex characters")
+    if (id.isEmpty()) usage("--repo's repository id is empty")
+    return RepoAddress(owner, id)
+  }
+
+  private fun usage(message: String): Nothing = throw UsageError("waggleboard: $message")
+}
+
+/**
+ * Writes UTF-8 whatever the locale: JSON is UTF-8, and `System.out` would turn other characters to `?`.
+ * Under `bazel run` the process starts in Bazel's runfiles tree; `BUILD_WORKING_DIRECTORY` is where
+ * the user ran it, so a relative key path means what they typed.
+ */
+fun main(args: Array<String>) {
+  val out = PrintStream(FileOutputStream(FileDescriptor.out), true, Charsets.UTF_8)
+  val err = PrintStream(FileOutputStream(FileDescriptor.err), true, Charsets.UTF_8)
+  val workingDir = System.getenv("BUILD_WORKING_DIRECTORY")?.let { Path.of(it) } ?: Path.of("")
+  exitProcess(Cli.run(args.toList(), out, err, workingDir))
+}

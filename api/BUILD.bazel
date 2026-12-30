@@ -1,0 +1,38 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_library", "kt_jvm_test")
+
+# The API: a board as JSON, and the `waggleboard` command that prints it.
+kt_jvm_library(
+    name = "api",
+    srcs = [
+        "BoardJson.kt",
+        "Cli.kt",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//core",
+        "//relay",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+    ],
+)
+
+# bazel run //api:waggleboard -- board --relay <url> --repo <owner pubkey>:<repo id> --key-file <path>
+kt_jvm_binary(
+    name = "waggleboard",
+    main_class = "com.geekinasuit.waggleboard.api.CliKt",
+    runtime_deps = [":api"],
+)
+
+kt_jvm_test(
+    name = "cli_test",
+    size = "small",
+    srcs = ["CliTest.kt"],
+    test_class = "com.geekinasuit.waggleboard.api.CliTest",
+    deps = [
+        ":api",
+        "//core",
+        "//core/testing",
+        "//relay/testing",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+    ],
+)
