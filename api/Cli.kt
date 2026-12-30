@@ -19,7 +19,7 @@ import kotlin.system.exitProcess
  * reads the repository's events from the relay, logged in with the key in the file ([KeyFile]), and
  * prints the board as JSON ([BoardJson]). Exit status: 0 on success, 1 when the read or the write
  * of the board fails (the reason on stderr), 2 for a command line it does not take. A flag's value
- * may not be empty or another flag, so a key file whose name is a flag is given as `./--repo`.
+ * may not be empty or start `--`, so a key file named like a flag is given as `./--key`.
  */
 object Cli {
   private const val USAGE =
@@ -67,7 +67,7 @@ object Cli {
       val flag = args[i]
       if (flag !in FLAGS) usage("unknown argument '$flag'")
       if (flag in values) usage("$flag given twice")
-      if (i + 1 >= args.size || args[i + 1] in FLAGS) usage("$flag needs a value")
+      if (i + 1 >= args.size || args[i + 1].startsWith("--")) usage("$flag needs a value")
       if (args[i + 1].isEmpty()) usage("$flag is empty")
       values[flag] = args[i + 1]
       i += 2
@@ -76,6 +76,10 @@ object Cli {
     val relay = values.getValue("--relay")
     val uri = try { URI(relay) } catch (e: URISyntaxException) { usage("--relay is not a URL: ${e.reason}") }
     if ((uri.scheme != "ws" && uri.scheme != "wss") || uri.host == null) usage("--relay is a ws:// or wss:// URL with a host")
+    if (uri.port != -1 && uri.port !in 1..65535) usage("--relay's port is not 1 to 65535")
+    if (uri.fragment != null) usage("--relay may not have a #fragment")
+    // The relay's URL appears in error messages, so it may not carry a password.
+    if (uri.userInfo != null) usage("--relay may not carry a user name or password")
     val repo = repo(values.getValue("--repo"))
     val keyFile = workingDir.resolve(values.getValue("--key-file"))
     val reader =

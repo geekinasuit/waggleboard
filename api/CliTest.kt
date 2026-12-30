@@ -106,6 +106,13 @@ class CliTest {
         listOf("board", "--relay", relay.url, "--repo", repo, "--key-file"),
         listOf("board", "--relay", relay.url, "--repo", repo, "--key-file", "--repo"),
         listOf("board", "--relay", relay.url, "--repo", repo, "--key-file", ""),
+        listOf("board", "--relay", relay.url, "--repo", repo, "--key-file", "--extra"),
+        // A bad relay is refused before the key is read: a missing key would fail the read with exit 1.
+        listOf("board", "--relay", "ws://", "--repo", repo, "--key-file", "/nonexistent/key"),
+        listOf("board", "--relay", "ws://127.0.0.1:99999", "--repo", repo, "--key-file", key),
+        listOf("board", "--relay", "ws://127.0.0.1:0", "--repo", repo, "--key-file", key),
+        listOf("board", "--relay", "ws://127.0.0.1/#part", "--repo", repo, "--key-file", key),
+        listOf("board", "--relay", "ws://name:secret@127.0.0.1", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws://", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws:///relay", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws://exa mple", "--repo", repo, "--key-file", key),
@@ -141,6 +148,15 @@ class CliTest {
       )
     assertEquals(1, status)
     assertTrue(stderr(), stderr().contains("could not write the board"))
+  }
+
+  @Test
+  fun aKeyFileNamedLikeAFlagIsGivenWithAPath() {
+    relay.store(BuzzEvents.announcement())
+    val path = folder.root.toPath().resolve("--key")
+    Files.writeString(path, OWNER.secretKey + "\n")
+    Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------"))
+    assertEquals(stderr(), 0, run("board", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", "./--key"))
   }
 
   @Test

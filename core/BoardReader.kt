@@ -44,16 +44,12 @@ object BoardReader {
   }
 
   /**
-   * The maintainers the owner's newest announcement of [repo] names: every value after the tag name in
-   * every `maintainers` tag that looks like a pubkey. The Buzz app reads them the same way
-   * (src/features/repos/destinations.ts): kind 30617, signed by the owner, exactly one `d` tag equal
-   * to the repository id, newest wins.
+   * The maintainers the owner's newest announcement of [repo] ([RepoAddress.isAnnouncedBy]) names:
+   * every value after the tag name in every `maintainers` tag that looks like a pubkey. The Buzz app
+   * reads them the same way (src/features/repos/destinations.ts), newest announcement winning.
    */
   private fun maintainers(repo: RepoAddress, events: List<NostrEvent>): Set<String> {
-    val announcement =
-      events
-        .filter { it.kind == ANNOUNCEMENT_KIND && it.pubkey == repo.owner && it.values("d") == listOf(repo.id) }
-        .reduceOrNull(::newer) ?: return emptySet()
+    val announcement = events.filter(repo::isAnnouncedBy).reduceOrNull(::newer) ?: return emptySet()
     return announcement.tags
       .filter { it.firstOrNull() == "maintainers" }
       .flatMap { it.drop(1) }
@@ -125,7 +121,6 @@ object BoardReader {
     tags.filter { it.size >= 2 && it[0] == name && it[1].isNotEmpty() }.map { it[1] }
 
   private const val ISSUE_KIND = Kinds.ISSUE
-  private const val ANNOUNCEMENT_KIND = Kinds.ANNOUNCEMENT
   private val KIND_STATE =
     mapOf(Kinds.OPEN to State.TODO, Kinds.RESOLVED to State.DONE, Kinds.CLOSED to State.CANCELLED, Kinds.DRAFT to State.TRIAGE)
   private val STATUS_KINDS = Kinds.STATUSES.toSet()

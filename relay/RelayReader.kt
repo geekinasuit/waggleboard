@@ -117,7 +117,7 @@ class RelayReader(
       }
 
       val announcements = walk(listOf(Kinds.ANNOUNCEMENT), mapOf('d' to listOf(repo.id)))
-      if (announcements.none { it.pubkey == repo.owner }) {
+      if (announcements.none(repo::isAnnouncedBy)) {
         fail("no announcement of ${repo.id} by its owner: the repository is not on this relay, or the relay's query failed")
       }
       val issues = walk(listOf(Kinds.ISSUE)).filter { issue -> issue.tags.any { it.size >= 2 && it[0] == "a" && it[1] == repo.coordinate } }
