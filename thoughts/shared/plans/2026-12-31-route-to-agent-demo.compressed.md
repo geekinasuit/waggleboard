@@ -20,13 +20,13 @@ TLS on our relay(step toward O-1; D-16): Buzz-app half needs wss://(app saves on
 milestones re-cut(D-17): see roadmap milestone table
 
 §LIVE_TESTS [before code that writes]
-architecture plan(Testing): ALL schema relay tests before any code that writes; this route NARROWS it(D-17): each kind of write waits for relay tests about what it writes, + code that writes waits for them before first publishing to live relay; status writes→tests 1+4(status part)+maintainers check; revisions(M4)→revision parts of 1+4, + 2 3 5; manual order(M6)→6; status writer+publish(steps 6 7) tested only vs fixtures+fake relay→may be built after test 1; `move`(step 8)=first code publishing live→waits for whole probe
+architecture plan(Testing): ALL schema relay tests before any code that writes; this route NARROWS it(D-17): each kind of write waits for relay tests about what it writes, + code that writes waits for them before first publishing to live relay; status writes→tests 1+4(status part)+maintainers check; links+edits(M4)→rest of 1+4(revisions, issue created w/ links) + 2 3 5; manual order(M6)→6; status writer+publish(steps 6 7) tested only vs fixtures+fake relay→may be built after test 1; `move`(step 8)=first code publishing live→waits for whole probe
 no throwaway publisher needed: Buzz CLI publishes any kind w/ `buzz raw publish --kind <k> --tag <json> …` signed w/ its own key(block/buzz crates/buzz-cli RawCmd::Publish); probe's first act checks it accepts kinds 1630–1633 w/ `wb` tag; if not→test-only publisher
 probe runs schema "Before writing" tests a status write needs:
 - test 1 status part: relay accepts statuses w/ ["wb","state",…], returns unchanged; no TLS; gates writer(step 6)
-- maintainers tag, waggleboard's half: list agent's key as above, publish status signed by it, confirm waggleboard reader trusts it; no TLS, but needs agent's key+its relay membership first(4a's prerequisites); gates rest of agent setup(step 9)
+- maintainers tag, waggleboard's half: on demo repo, list agent's key as above(tag stays for demo), publish status signed by it, confirm waggleboard reader trusts it; no TLS, but needs agent's key+its relay membership first(4a's prerequisites); gates rest of agent setup(step 9)
 - test 4 status part + Buzz app's half of maintainers check: app shows matching Draft|Open|Done|Closed incl for status signed by listed maintainer; needs TLS; gates `move`+page buttons(step 8)
-per schema plan: test 1 fails→reopens A+B(D-1 D-2); test 4 fails→reopens B; revision parts of tests 1+4, + tests 2 3 5→M4; test 6→M6; results→thoughts/shared/research/
+per schema plan: test 1 fails→reopens A+B(D-1 D-2); test 4 fails→reopens B; rest of tests 1+4(revisions, issue created w/ links) + tests 2 3 5→M4; test 6→M6; results→thoughts/shared/research/
 
 §STEPS [each leaves `bazel test //...` green]
 | # | Step | Kind | Depends on |
@@ -35,12 +35,12 @@ per schema plan: test 1 fails→reopens A+B(D-1 D-2); test 4 fails→reopens B; 
 | 2 | M1 demo w/ operator; close #11 | demo | 1 |
 | 3 | TLS on our relay at buzz.geekinasuit.com:3000; clients→wss:// | infra PR, operator-run | 2, or demo moved to wss:// |
 | 4a | probe: test 1 + waggleboard's half of maintainers check; first agent's key+its relay membership(operator-run) | manual+research PR | – |
-| 4b | probe: test 4 + Buzz app's half of maintainers check | manual+research PR | 3 |
+| 4b | probe: test 4 + Buzz app's half of maintainers check, w/ 4a's key+status | manual+research PR | 3, 4a |
 | 5 | write-path plan: status builder, publish, move, POST, page buttons, trust check, actor on card | plan PR | 4a, O-8 |
 | 6 | status writer in core: kinds 1630–1633 w/ wb state tag, signed JSON-encoder id form(D-12); fixture-tested+read back by core | PR | 5 |
 | 7 | publish in relay: send, wait for relay OK, fail loudly on refusal; fake-relay tests | PR | 6 |
 | 8 | `waggleboard move`, POST on API, card buttons, trust check, actor on card; whole-process test vs fake relay | PR | 7, 4b |
-| 9 | agent setup: maintainers tag on demo repo w/ key from 4a; short agent how-to(commands, exit codes, board JSON) | ops+doc PR | 4a |
+| 9 | agent setup: agent's key file where its session can read it(tag already set by 4a); short agent how-to(commands, exit codes, board JSON) | ops+doc PR | 4a |
 | 10 | agent demo | demo | 8, 9 |
 parallel: 2+4a; 6–7+9; step 3 changes relay address scheme for every client→lands after M1 demo, or demo uses wss://
 

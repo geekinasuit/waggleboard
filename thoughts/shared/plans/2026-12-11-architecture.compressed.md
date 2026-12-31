@@ -75,7 +75,7 @@ out: writing, links, edits, manual order, live updates, hosting
 demo:
 1 operator creates test repo on ourrelay w/ Buzz CLI(`buzz repos create`), signed w/ own key; provider refuses repo announcements + no human way found in newapp(only path=agent tool→agent would own it)
 2 issues+statuses added w/ Buzz CLI, incl one closed from CLI
-3 `waggleboard serve` on operator's machine; ourrelay has TLS by then(O-1)→operator approves pairing in Buzz; else operator's own key, as CLI steps already do(operator owns relay→key is a member)
+3 `waggleboard serve` on operator's machine; ourrelay has TLS by then(O-1)→operator approves pairing in Buzz; else operator's own key, as CLI steps already do(operator owns relay→key is a member); pairing since deferred(roadmap D-6 as amended, D-16)→demo uses key file
 4 board shows each issue in its column
 5 operator closes another w/ Buzz CLI, reloads→card in cancelled
 Buzz CLI signs only w/ key in env(`BUZZ_PRIVATE_KEY`)→steps 1,2,5 use operator's key directly; only step 3 shows no-key-on-disk path; CLI can't write `state` tag + every demo event is operator's→in-progress|in-review columns + ignoring untrusted statuses shown by fixture tests, not demo

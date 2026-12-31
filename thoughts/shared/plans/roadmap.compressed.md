@@ -8,7 +8,7 @@ living doc; started by 2026-12-11-architecture.md(#4); any PR that settles a dec
 | M1 | read-only board of one repo, on user's machine | D-4 D-5 D-6 O-1 | code merged(fb91c5bf); demo pending(#11) |
 | M2 | relay tests a status write needs: schema tests 1+4(status part)+`maintainers` tag | M1's relay access; TLS on our relay for test 4(D-16) | planned(2026-12-31-route-to-agent-demo.md) |
 | M3 | change state from CLI+board, by person or agent: `move`, button per state, trust check, who moved card; agent setup+how-to; ends in agent demo | M2's test 1+maintainers check to start; all of M2 before `move` publishes; D-14 D-15 O-8 | planned(route plan) |
-| M4 | links+edits: parent, blocked-by, title, body, labels; "what can I pick up"; first revision parts of schema relay tests 1+4, + tests 2 3 5 | M3; relay w/ private-repo hiding(O-7) | planned |
+| M4 | links+edits: parent, blocked-by, title, body, labels; "what can I pick up"; first rest of schema relay tests 1+4(revisions, issue created w/ links) + tests 2 3 5 | M3; relay w/ private-repo hiding(O-7) | planned |
 | M5 | agent access beyond CLI: agent tool over same API | M4 | planned |
 | M6 | manual card order; first schema relay test 6 | M3; test 6 passing | planned |
 | M7 | hosting, Buzz plugin, tickets backend | O-2 O-3 O-5 | questions only |
@@ -21,7 +21,7 @@ living doc; started by 2026-12-11-architecture.md(#4); any PR that settles a dec
 | D-3 | closing blocker as 1632 unblocks dependents | accepted 2026-12-11 | event schema, C |
 | D-4 | runs on user's machine first | accepted 2026-12-13 | architecture D-4 |
 | D-5 | Kotlin/JVM reusing agents-oss Nostr code; HTML from server | accepted 2026-12-13 | architecture D-5 |
-| D-6 | local process logs in+publishes by pairing w/ Buzz app; operator's own key until ourrelay has TLS(O-1); pairing deferred: TLS first(D-16), waggleboard keeps key file until later decision | accepted 2026-12-13; amended 2026-12-31 | architecture D-6 |
+| D-6 | local process logs in+publishes by pairing w/ Buzz app once possible(O-1); until later decision signs w/ key file, incl after our relay gets TLS(D-16) | accepted 2026-12-13; amended 2026-12-31 | architecture D-6 |
 | D-7 | Bazel 8.4.2 as in agents-oss, until agents-oss+its rules build on Bazel 9 | accepted 2026-12-15 | R-4; #11 |
 | D-8 | maintainers=`maintainers` tags of owner's newest announcement of the repo(as Buzz app); none→only owner+each issue's author trusted | accepted 2026-12-20 | #11, core |
 | D-9 | core verifies every event's id+sig itself, drops failures; doesn't rely on relay layer | accepted 2026-12-20 | #11, core |

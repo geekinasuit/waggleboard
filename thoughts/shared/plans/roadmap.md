@@ -12,7 +12,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | M1 | Read-only board of one repository, on the user's machine | D-4, D-5, D-6, O-1 | code merged (fb91c5bf); demo pending (#11) |
 | M2 | The relay tests a status write needs: the schema's tests 1 and 4 (status part) and the `maintainers` tag | M1's relay access; TLS on our relay for test 4 (D-16) | planned ([route](2026-12-31-route-to-agent-demo.md)) |
 | M3 | Change state from the CLI and the board, by a person or an agent: `move`, buttons per state, the trust check, who moved a card; agent setup and how-to. Ends in the agent demo | M2's test 1 and maintainers check to start; all of M2 before `move` publishes; D-14, D-15, O-8 | planned ([route](2026-12-31-route-to-agent-demo.md)) |
-| M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up"; first the revision parts of the schema's relay tests 1 and 4, and tests 2, 3 and 5 | M3; a relay with private-repository hiding (O-7) | planned |
+| M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up"; first the rest of the schema's relay tests 1 and 4 (revisions, and an issue created with links), and tests 2, 3 and 5 | M3; a relay with private-repository hiding (O-7) | planned |
 | M5 | Agent access beyond the CLI: an agent tool over the same API | M4 | planned |
 | M6 | Manual card order; first the schema's relay test 6 | M3; test 6 passing | planned |
 | M7 | Hosting, a Buzz plugin, a tickets backend | O-2, O-3, O-5 | questions only |
@@ -26,7 +26,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-3 | Closing a blocker as "won't do" (1632) unblocks what waits on it | accepted 2026-12-11 | event schema, decision C |
 | D-4 | Waggleboard runs on the user's machine first | accepted 2026-12-13 | architecture, D-4 |
 | D-5 | Kotlin on the JVM, reusing agents-oss's Nostr code; HTML from the server | accepted 2026-12-13 | architecture, D-5 |
-| D-6 | The local process signs in and publishes by pairing with the Buzz app; the operator's own key until our relay has TLS (O-1). Pairing is deferred: TLS comes first (D-16), and waggleboard keeps signing with a key file until a later decision | accepted 2026-12-13; amended 2026-12-31 | architecture, D-6 |
+| D-6 | The local process signs in and publishes by pairing with the Buzz app, once that is possible (O-1). Until a later decision it signs with a key file, including after our relay gets TLS (D-16) | accepted 2026-12-13; amended 2026-12-31 | architecture, D-6 |
 | D-7 | Bazel 8.4.2, as in agents-oss, until agents-oss and its rules build on Bazel 9 | accepted 2026-12-15 | R-4; #11 |
 | D-8 | Maintainers are the `maintainers` tags of the owner's newest announcement of the repository, as the Buzz app reads them; with none, only the owner and each issue's author are trusted | accepted 2026-12-20 | #11, core |
 | D-9 | The core verifies every event's id and signature itself and drops failures; it does not rely on the relay layer | accepted 2026-12-20 | #11, core |

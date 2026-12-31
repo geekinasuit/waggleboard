@@ -131,7 +131,8 @@ board as JSON. Reload to update.
 2. Issues and statuses are added with Buzz's CLI, including one closed from the CLI.
 3. `waggleboard serve` runs on the operator's machine. If our relay has TLS by then (O-1), the operator
    approves the pairing in Buzz. Otherwise it runs with the operator's own key, as the CLI steps already
-   do; the operator owns the relay, so that key is a member.
+   do; the operator owns the relay, so that key is a member. (Pairing has since been deferred: the
+   roadmap's D-6, as amended, and D-16. The demo uses the key file.)
 4. The board shows each issue in its column.
 5. The operator closes another issue with Buzz's CLI and reloads: its card is in `cancelled`.
 
