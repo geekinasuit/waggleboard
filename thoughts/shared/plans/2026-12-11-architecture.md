@@ -131,7 +131,8 @@ board as JSON. Reload to update.
 2. Issues and statuses are added with Buzz's CLI, including one closed from the CLI.
 3. `waggleboard serve` runs on the operator's machine. If our relay has TLS by then (O-1), the operator
    approves the pairing in Buzz. Otherwise it runs with the operator's own key, as the CLI steps already
-   do; the operator owns the relay, so that key is a member.
+   do; the operator owns the relay, so that key is a member. (Pairing has since been deferred: the
+   roadmap's D-6, as amended, and D-16. The demo uses the key file.)
 4. The board shows each issue in its column.
 5. The operator closes another issue with Buzz's CLI and reloads: its card is in `cancelled`.
 
@@ -152,10 +153,12 @@ rule ignoring untrusted statuses are shown by the fixture tests, not the demo.
 
 - CI is GitHub Actions and cannot reach the tailnet. Relay tests there use a fake relay only.
 - Tests against a real relay are run by hand, before a release and for the demo. They are the schema
-  plan's tests and come before any code that writes.
+  plan's tests and come before any code that writes. Narrowed by the roadmap's D-17: each kind of write
+  waits for the tests about what it writes.
 
 ## Not decided here
 
 Questions for the operator are in the roadmap: which Buzz client you run and whether it pairs with our
 relay (O-1), hosting (O-2), tickets on waggleboard (O-3), agents (O-4), a Buzz plugin (O-5),
-channel-limited credentials (O-6) and which relay runs the schema's tests (O-7).
+channel-limited credentials (O-6) and which relay runs the schema's tests (O-7). Later decisions are in the
+roadmap's register: O-4 is answered (D-14), and pairing is deferred (D-6 as amended, D-16).
