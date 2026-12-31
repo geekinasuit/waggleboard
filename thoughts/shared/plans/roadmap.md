@@ -9,11 +9,11 @@ Each milestone is a demoable increment with its own ticket and definition of don
 
 | # | Milestone | Depends on | Status |
 |---|---|---|---|
-| M1 | Read-only board of one repository, on the user's machine | D-4, D-5, D-6, O-1 | planned |
-| M2 | The schema's relay tests, on a relay the operator approves | M1's relay access; a relay with private-repository hiding (O-7) | planned |
-| M3 | Change state from the board: drag a card, publish a status | M2 | planned |
-| M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up" | M3 | planned |
-| M5 | Agent access: CLI commands or an agent tool over the same API | M4, O-4 | planned |
+| M1 | Read-only board of one repository, on the user's machine | D-4, D-5, D-6, O-1 | code merged (fb91c5bf); demo pending (#11) |
+| M2 | The relay tests a status write needs: the schema's tests 1 and 4 (status part) and the `maintainers` tag | M1's relay access; TLS on our relay for test 4 (D-16) | planned ([route](2026-12-31-route-to-agent-demo.md)) |
+| M3 | Change state from the CLI and the board, by a person or an agent: `move`, buttons per state, the trust check, who moved a card; agent setup and how-to. Ends in the agent demo | M2, D-14, D-15, O-8 | planned ([route](2026-12-31-route-to-agent-demo.md)) |
+| M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up"; first the schema's relay tests 2, 3 and 5 | M3; a relay with private-repository hiding (O-7) | planned |
+| M5 | Agent access beyond the CLI: an agent tool over the same API | M4 | planned |
 | M6 | Manual card order | M2's test 6 | planned |
 | M7 | Hosting, a Buzz plugin, a tickets backend | O-2, O-3, O-5 | questions only |
 
@@ -34,6 +34,10 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-11 | Test fixtures are Kotlin builders copying Buzz's event builders, citing them, signed with fixed test keys | accepted 2026-12-20 | #11, core |
 | D-12 | Write strictly compatible, read loosely: the core accepts an event whose id is in either form clients compute (JSON-encoder escaping, as Buzz's libraries do, or NIP-01's literal text, as agency does); a waggleboard writer must sign in the JSON-encoder form. The forms differ only for strings holding a control character below 0x20 other than `\n`, `\r`, `\t`, `\b` and `\f`. When such an event signed in the literal form reaches the reader, Buzz's clients drop it and waggleboard counts it: an issue shows, a status can move a card, and an owner announcement can change which maintainers are trusted. Whether Buzz's relay stores such an event at all is untested | accepted 2026-12-24 | #11, core; geekinasuit/agents-oss#365 |
 | D-13 | A card links to its issue as `buzz://issue?id=<issue id>&owner=<owner pubkey>&d=<repo id>`: the form Buzz's CLI prints (block/buzz `crates/buzz-cli/src/links.rs:139-142` at 2d22982c), which the Buzz app opens (buzz-app `src/features/repos/routes.ts:30-70` at c6a701d2). A card gets no link when the app would refuse the repository id (1 to 64 of `[A-Za-z0-9._-]`, not starting with `.`, without `..`). The app's HTTPS form, `<community origin>/open/issue?…`, needs the community's HTTPS origin, which our relay lacks (O-1). The app resolves a link in the community the user has selected, so a link to our relay opens only once the app can save it as a community (O-1) | accepted 2026-12-30 | #11, api and ui |
+| D-14 | Agents are trusted by listing their pubkeys in the `maintainers` tag of the repository's announcement (D-8); no schema change. Buzz's CLI has no flag for it, so the owner publishes it with `buzz raw publish --kind 30617`, resending every existing tag. A waggleboard command to add a maintainer is deferred until doing it by hand proves error-prone. Answers O-4 | accepted 2026-12-31 | route to the agent demo |
+| D-15 | Waggleboard refuses to publish a state change its readers would ignore: `move` and the board's buttons check the signing key (owner, maintainer or the issue's author) first, and fail with the fix named. A card shows the pubkey and role of the status that put it in its column, and when; no profile names | accepted 2026-12-31 | route to the agent demo |
+| D-16 | TLS on our relay at the same host and port, `buzz.geekinasuit.com:3000`, before the agent demo, so the Buzz app can save it as a community; existing `ws://` clients, waggleboard's `--relay` included, move to `wss://`. An infra change. Waggleboard still signs with a key file: pairing (D-6) stays out of scope | accepted 2026-12-31 | route to the agent demo; O-1 |
+| D-17 | The agent demo comes before links and edits: M2 is cut to the relay tests a status write needs, M3 takes in M5's CLI slice, M4 runs its own relay tests first | accepted 2026-12-31 | route to the agent demo |
 
 ## Open questions
 
@@ -44,15 +48,16 @@ Each milestone is a demoable increment with its own ticket and definition of don
   enabled (infra `docs/buzz-relay-admin.md`). So pairing needs TLS on our relay at the same host and port,
   `buzz.geekinasuit.com:3000`: a different address would start a new, empty community. Whether the app
   then works with our relay's Buzz from 2026-09-19 is also unknown. Until both are settled, M1 uses the
-  operator's own key.
+  operator's own key. TLS is chosen (D-16); this stays open until it is live and the app is shown to
+  work with our relay.
 - **O-2. Hosting.** Is a shared, hosted board wanted, and where? bigboi is short of memory (INFRA-133).
   A hosted board needs its own relay member key and can read every repository on our relay.
 - **O-3. geekinasuit's tickets on waggleboard.** The ticket tool's backends need a compare-and-swap
   version for each write. A relay cannot enforce one, the same as GitHub, whose version check is
   advisory. Worth doing after M4, if at all.
-- **O-4. Agents.** Agents sign as themselves, so readers ignore their state changes unless they are
-  maintainers. Either make agents maintainers, or add a schema rule trusting the agents of trusted
-  owners (Buzz's NIP-OA `auth` tag), which other clients would not follow.
+- **O-4. Agents.** Answered by D-14: agents are listed as maintainers. (The alternative was a schema
+  rule trusting the agents of trusted owners, Buzz's NIP-OA `auth` tag, which other clients would not
+  follow.)
 - **O-5. A Buzz app plugin.** It could show a board inside Buzz. The plugin API is a preview, plugins
   are not sandboxed, they can only read, and the app stops showing an issue at 500 related events,
   which includes our revisions.
@@ -61,7 +66,13 @@ Each milestone is a demoable increment with its own ticket and definition of don
   some other path issues narrower tokens is unchecked.
 - **O-7. Which relay runs M2?** The schema's test 2 needs private-repository hiding, which our relay's
   Buzz from 2026-09-19 lacks; it arrived on 2026-12-09. Either upgrade geekinasuit's relay (an infra
-  change), or run M2 on a throwaway relay at a newer Buzz.
+  change), or run M2 on a throwaway relay at a newer Buzz. With M2 cut to the status tests (D-17),
+  this now applies to M4's relay tests.
+- **O-8. A state for "waiting on a person"?** A ticket may need a review, a clarification, or an action
+  only a person can take. The fixed states have no column for that; In review covers part of it.
+  Recommendation: no new state for now. Deferring is cheap: a reader that does not know a state shows
+  a kind 1630 status's card as To do (schema, Workflow states; the core's `stateOf`). Answer before
+  the write-path plan, since a new state is a schema addition.
 
 ## Risks
 
@@ -84,7 +95,8 @@ Each milestone is a demoable increment with its own ticket and definition of don
 - **R-6. Buzz's issue work has stopped upstream.** The new Buzz app only reads issues, so waggleboard
   becomes the main way to change them, and Buzz may change underneath it.
 - **R-7. No private-repository hiding on our relay.** Every member reads every repository's issues
-  until the relay is upgraded, and M2's private-repository test cannot run there (O-7).
+  until the relay is upgraded, and the schema's private-repository test (now M4's) cannot run there
+  (O-7).
 - **R-8. A failed query looks complete.** Buzz answers a query its database failed with EOSE, as if the
   page were complete (`handlers/req.rs` at ef2aa1ae). The reader fails when the owner's announcement is
   missing, which catches that for its first query. A later failed query goes unseen: a failed status
