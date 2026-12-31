@@ -14,7 +14,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | M3 | Change state from the CLI and the board, by a person or an agent: `move`, buttons per state, the trust check, who moved a card; agent setup and how-to. Ends in the agent demo | M2, D-14, D-15, O-8 | planned ([route](2026-12-31-route-to-agent-demo.md)) |
 | M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up"; first the schema's relay tests 2, 3 and 5 | M3; a relay with private-repository hiding (O-7) | planned |
 | M5 | Agent access beyond the CLI: an agent tool over the same API | M4 | planned |
-| M6 | Manual card order | M2's test 6 | planned |
+| M6 | Manual card order; first the schema's relay test 6 | M3; test 6 passing | planned |
 | M7 | Hosting, a Buzz plugin, a tickets backend | O-2, O-3, O-5 | questions only |
 
 ## Decision register
@@ -26,7 +26,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-3 | Closing a blocker as "won't do" (1632) unblocks what waits on it | accepted 2026-12-11 | event schema, decision C |
 | D-4 | Waggleboard runs on the user's machine first | accepted 2026-12-13 | architecture, D-4 |
 | D-5 | Kotlin on the JVM, reusing agents-oss's Nostr code; HTML from the server | accepted 2026-12-13 | architecture, D-5 |
-| D-6 | The local process signs in and publishes by pairing with the Buzz app; the operator's own key until our relay has TLS (O-1) | accepted 2026-12-13 | architecture, D-6 |
+| D-6 | The local process signs in and publishes by pairing with the Buzz app; the operator's own key until our relay has TLS (O-1). Pairing is deferred: TLS comes first (D-16), and waggleboard keeps signing with a key file until a later decision | accepted 2026-12-13; amended 2026-12-31 | architecture, D-6 |
 | D-7 | Bazel 8.4.2, as in agents-oss, until agents-oss and its rules build on Bazel 9 | accepted 2026-12-15 | R-4; #11 |
 | D-8 | Maintainers are the `maintainers` tags of the owner's newest announcement of the repository, as the Buzz app reads them; with none, only the owner and each issue's author are trusted | accepted 2026-12-20 | #11, core |
 | D-9 | The core verifies every event's id and signature itself and drops failures; it does not rely on the relay layer | accepted 2026-12-20 | #11, core |
@@ -37,7 +37,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-14 | Agents are trusted by listing their pubkeys in the `maintainers` tag of the repository's announcement (D-8); no schema change. Buzz's CLI has no flag for it, so the owner publishes it with `buzz raw publish --kind 30617`, resending every existing tag. A waggleboard command to add a maintainer is deferred until doing it by hand proves error-prone. Answers O-4 | accepted 2026-12-31 | route to the agent demo |
 | D-15 | Waggleboard refuses to publish a state change its readers would ignore: `move` and the board's buttons check the signing key (owner, maintainer or the issue's author) first, and fail with the fix named. A card shows the pubkey and role of the status that put it in its column, and when; no profile names | accepted 2026-12-31 | route to the agent demo |
 | D-16 | TLS on our relay at the same host and port, `buzz.geekinasuit.com:3000`, before the agent demo, so the Buzz app can save it as a community; existing `ws://` clients, waggleboard's `--relay` included, move to `wss://`. An infra change. Waggleboard still signs with a key file: pairing (D-6) stays out of scope | accepted 2026-12-31 | route to the agent demo; O-1 |
-| D-17 | The agent demo comes before links and edits: M2 is cut to the relay tests a status write needs, M3 takes in M5's CLI slice, M4 runs its own relay tests first | accepted 2026-12-31 | route to the agent demo |
+| D-17 | The agent demo comes before links and edits: M2 is cut to the relay tests a status write needs, M3 takes in M5's CLI slice, M4 and M6 run their own relay tests first. This narrows the architecture plan's rule that all of the schema's relay tests come before any code that writes: each kind of write waits for the tests about what it writes, before it first publishes to a live relay | accepted 2026-12-31 | route to the agent demo; architecture, Testing |
 
 ## Open questions
 
@@ -64,10 +64,10 @@ Each milestone is a demoable increment with its own ticket and definition of don
 - **O-6. Channel-limited credentials.** The schema's tests include one for these. At both revisions,
   every NIP-42 login gets every scope (`buzz-auth/src/lib.rs`), so the test is probably moot. Whether
   some other path issues narrower tokens is unchecked.
-- **O-7. Which relay runs M2?** The schema's test 2 needs private-repository hiding, which our relay's
+- **O-7. Which relay runs M4's relay tests?** The schema's test 2 needs private-repository hiding, which our relay's
   Buzz from 2026-09-19 lacks; it arrived on 2026-12-09. Either upgrade geekinasuit's relay (an infra
-  change), or run M2 on a throwaway relay at a newer Buzz. With M2 cut to the status tests (D-17),
-  this now applies to M4's relay tests.
+  change), or run those tests on a throwaway relay at a newer Buzz. (Before D-17 cut M2 to the status
+  tests, this was M2's question.)
 - **O-8. A state for "waiting on a person"?** A ticket may need a review, a clarification, or an action
   only a person can take. The fixed states have no column for that; In review covers part of it.
   Recommendation: no new state for now. Deferring is cheap: a reader that does not know a state shows
@@ -78,7 +78,8 @@ Each milestone is a demoable increment with its own ticket and definition of don
 
 - **R-1. Our relay and the research differ.** The schema was checked against Buzz from December, our
   relay runs Buzz from September. Kind 1619 is accepted in both; anything else the schema relies on
-  is checked again in M2.
+  is checked again before the write that depends on it: status writes in M2, revisions in M4, order in
+  M6.
 - **R-2. Buzz may refuse kind 1619 later.** Fallback is status events (D-2).
 - **R-3. The credential provider is young.** It is desktop-only and has no Windows support. Its spec
   lets it ask the user about sensitive kinds; the app refuses them without asking.

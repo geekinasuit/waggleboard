@@ -152,7 +152,8 @@ rule ignoring untrusted statuses are shown by the fixture tests, not the demo.
 
 - CI is GitHub Actions and cannot reach the tailnet. Relay tests there use a fake relay only.
 - Tests against a real relay are run by hand, before a release and for the demo. They are the schema
-  plan's tests and come before any code that writes.
+  plan's tests and come before any code that writes. Narrowed by the roadmap's D-17: each kind of write
+  waits for the tests about what it writes.
 
 ## Not decided here
 
