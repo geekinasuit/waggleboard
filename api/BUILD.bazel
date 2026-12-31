@@ -1,21 +1,44 @@
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_library", "kt_jvm_test")
 
-# The API: a board as JSON, and the `waggleboard` command that prints it.
+# The API: a board as JSON, served over HTTP on the loopback address with its page, and the
+# `waggleboard` command that prints or serves it.
 kt_jvm_library(
     name = "api",
     srcs = [
         "BoardJson.kt",
+        "BoardServer.kt",
         "Cli.kt",
     ],
     visibility = ["//visibility:public"],
     deps = [
         "//core",
         "//relay",
+        "//ui",
         "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
     ],
 )
 
+kt_jvm_test(
+    name = "board_server_test",
+    size = "small",
+    srcs = ["BoardServerTest.kt"],
+    associates = [":api"],
+    # Preferring IPv6 makes the JVM's loopback address ::1, so the test sees a server that binds it.
+    jvm_flags = ["-Djava.net.preferIPv6Addresses=true"],
+    test_class = "com.geekinasuit.waggleboard.api.BoardServerTest",
+    deps = [
+        "//core/testing",
+        "//relay",
+        "//relay/testing",
+        "@agency//agency/nostr",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+    ],
+    runtime_deps = ["@maven//:fr_acinq_secp256k1_secp256k1_kmp_jni_jvm"],
+)
+
 # bazel run //api:waggleboard -- board --relay <url> --repo <owner pubkey>:<repo id> --key-file <path>
+# bazel run //api:waggleboard -- serve --relay <url> --repo <owner pubkey>:<repo id> --key-file <path> [--port <port>]
 kt_jvm_binary(
     name = "waggleboard",
     main_class = "com.geekinasuit.waggleboard.api.CliKt",
@@ -26,6 +49,8 @@ kt_jvm_test(
     name = "cli_test",
     size = "small",
     srcs = ["CliTest.kt"],
+    # As board_server_test: the server must be on 127.0.0.1 even where the JVM's loopback is ::1.
+    jvm_flags = ["-Djava.net.preferIPv6Addresses=true"],
     test_class = "com.geekinasuit.waggleboard.api.CliTest",
     deps = [
         ":api",

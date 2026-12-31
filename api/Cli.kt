@@ -6,10 +6,12 @@ import com.geekinasuit.waggleboard.relay.KeyFile
 import com.geekinasuit.waggleboard.relay.RelayReader
 import java.io.FileDescriptor
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.PrintStream
 import java.net.URI
 import java.net.URISyntaxException
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
 import kotlin.system.exitProcess
 
 /**
@@ -20,16 +22,38 @@ import kotlin.system.exitProcess
  * prints the board as JSON ([BoardJson]). Exit status: 0 on success, 1 when the read or the write
  * of the board fails (the reason on stderr), 2 for a command line it does not take. A flag's value
  * may not be empty or start `--`, so a key file named like a flag is given as `./--key`.
+ *
+ * `waggleboard serve` takes the same flags and an optional `--port` (default 7317, 0 for any free
+ * port), and serves the board on 127.0.0.1 ([BoardServer]) until stopped. It prints the address it
+ * serves. Exit status 1 when it cannot listen on the port, 2 for a command line it does not take.
  */
 object Cli {
   private const val USAGE =
-    "usage: waggleboard board --relay <ws:// or wss:// URL> --repo <owner pubkey>:<repo id> --key-file <path>"
+    "usage: waggleboard board --relay <ws:// or wss:// URL> --repo <owner pubkey>:<repo id> --key-file <path>\n" +
+      "       waggleboard serve --relay <ws:// or wss:// URL> --repo <owner pubkey>:<repo id> --key-file <path> [--port <port>]"
 
-  private val FLAGS = setOf("--relay", "--repo", "--key-file")
+  /** The flags each command takes: all of [required], any of [optional]. */
+  private class Flags(val required: Set<String>, val optional: Set<String> = emptySet()) {
+    val all = required + optional
+  }
+
+  private val READ_FLAGS = setOf("--relay", "--repo", "--key-file")
+  private val COMMANDS = mapOf("board" to Flags(READ_FLAGS), "serve" to Flags(READ_FLAGS, setOf("--port")))
   private val PUBKEY = Regex("[0-9a-f]{64}")
+  private val PORT = Regex("[0-9]{1,5}")
 
-  /** Runs the command in [args]; a relative `--key-file` is taken from [workingDir]. Returns the exit status. */
-  fun run(args: List<String>, out: PrintStream, err: PrintStream, workingDir: Path = Path.of("")): Int {
+  /**
+   * Runs the command in [args]; a relative `--key-file` is taken from [workingDir]. Returns the exit
+   * status. `serve` calls [whileServing] once it listens and stops serving when that returns; by
+   * default that is never.
+   */
+  fun run(
+    args: List<String>,
+    out: PrintStream,
+    err: PrintStream,
+    workingDir: Path = Path.of(""),
+    whileServing: (BoardServer) -> Unit = { CountDownLatch(1).await() },
+  ): Int {
     val command =
       try {
         parse(args, workingDir)
@@ -37,6 +61,30 @@ object Cli {
         err.println("${e.message}\n$USAGE")
         return 2
       }
+    return if (command.port == null) board(command, out, err) else serve(command, command.port, out, err, whileServing)
+  }
+
+  private fun serve(command: Command, port: Int, out: PrintStream, err: PrintStream, whileServing: (BoardServer) -> Unit): Int {
+    val server =
+      try {
+        BoardServer.start(port, RelayBoards(command.reader, command.repo))
+      } catch (e: IOException) {
+        err.println("waggleboard: could not listen on 127.0.0.1:$port: ${e.message}")
+        return 1
+      }
+    return server.use {
+      out.println("waggleboard: serving http://127.0.0.1:${it.address.port}/")
+      // Unprinted, the address (any free port, with --port 0) is unknown to whoever started this.
+      if (out.checkError()) {
+        err.println("waggleboard: could not write the address it serves; stopping")
+        return@use 1
+      }
+      whileServing(it)
+      0
+    }
+  }
+
+  private fun board(command: Command, out: PrintStream, err: PrintStream): Int {
     return when (val read = command.reader.read(command.repo)) {
       is RelayReader.Read.Events -> {
         out.println(BoardJson.of(BoardReader.read(command.repo, read.events)))
@@ -55,24 +103,26 @@ object Cli {
     }
   }
 
-  private class Command(val reader: RelayReader, val repo: RepoAddress)
+  /** A command to run; [port] is set for `serve` only. */
+  private class Command(val reader: RelayReader, val repo: RepoAddress, val port: Int?)
 
   private class UsageError(message: String) : Exception(message)
 
   private fun parse(args: List<String>, workingDir: Path): Command {
-    if (args.firstOrNull() != "board") usage(if (args.isEmpty()) "no command given" else "unknown command '${args[0]}'")
+    if (args.isEmpty()) usage("no command given")
+    val flags = COMMANDS[args[0]] ?: usage("unknown command '${args[0]}'")
     val values = mutableMapOf<String, String>()
     var i = 1
     while (i < args.size) {
       val flag = args[i]
-      if (flag !in FLAGS) usage("unknown argument '$flag'")
+      if (flag !in flags.all) usage("unknown argument '$flag'")
       if (flag in values) usage("$flag given twice")
       if (i + 1 >= args.size || args[i + 1].startsWith("--")) usage("$flag needs a value")
       if (args[i + 1].isEmpty()) usage("$flag is empty")
       values[flag] = args[i + 1]
       i += 2
     }
-    for (flag in FLAGS) if (flag !in values) usage("$flag is required")
+    for (flag in flags.required) if (flag !in values) usage("$flag is required")
     val relay = values.getValue("--relay")
     val uri = try { URI(relay) } catch (e: URISyntaxException) { usage("--relay is not a URL: ${e.reason}") }
     if ((uri.scheme != "ws" && uri.scheme != "wss") || uri.host == null) usage("--relay is a ws:// or wss:// URL with a host")
@@ -89,7 +139,13 @@ object Cli {
       } catch (e: IllegalArgumentException) {
         usage(e.message ?: "bad --relay")
       }
-    return Command(reader, repo)
+    val port =
+      when {
+        args[0] != "serve" -> null
+        "--port" !in values -> BoardServer.DEFAULT_PORT
+        else -> values.getValue("--port").takeIf { PORT.matches(it) }?.toInt()?.takeIf { it in 0..65535 } ?: usage("--port is 0 to 65535")
+      }
+    return Command(reader, repo, port)
   }
 
   /** `<owner pubkey>:<repo id>`, split at the first colon: a pubkey has none, a repository id may. */

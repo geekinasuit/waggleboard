@@ -10,6 +10,13 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.io.PrintStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -117,6 +124,14 @@ class CliTest {
         listOf("board", "--relay", "ws://", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws:///relay", "--repo", repo, "--key-file", key),
         listOf("board", "--relay", "ws://exa mple", "--repo", repo, "--key-file", key),
+        // `--port` is serve's alone, and a port is 0 to 65535 in decimal.
+        listOf("board", "--relay", relay.url, "--repo", repo, "--key-file", key, "--port", "7317"),
+        listOf("serve", "--relay", relay.url, "--repo", repo, "--key-file", key, "--port", "65536"),
+        listOf("serve", "--relay", relay.url, "--repo", repo, "--key-file", key, "--port", "-1"),
+        listOf("serve", "--relay", relay.url, "--repo", repo, "--key-file", key, "--port", "http"),
+        listOf("serve", "--relay", relay.url, "--repo", repo, "--key-file", key, "--port", "99999999999"),
+        listOf("serve", "--relay", relay.url, "--repo", repo, "--key-file", key, "--port"),
+        listOf("serve", "--relay", "https://example.com", "--repo", repo, "--key-file", key),
       )
     for (args in bad) {
       out.reset()
@@ -165,6 +180,55 @@ class CliTest {
     relay.store(BuzzEvents.announcement())
     keyFile()
     assertEquals(stderr(), 0, run("board", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", "key"))
+  }
+
+  @Test
+  fun servesTheBoardUntilToldToStop() {
+    relay.store(BuzzEvents.announcement(), BuzzEvents.issue("Reported", createdAt = T0))
+    var page = ""
+    var port = 0
+    val status =
+      Cli.run(
+        listOf("serve", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", keyFile(), "--port", "0"),
+        PrintStream(out, true, Charsets.UTF_8),
+        PrintStream(err, true, Charsets.UTF_8),
+        whileServing = { server ->
+          port = server.address.port
+          page = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port/")).build(), HttpResponse.BodyHandlers.ofString()).body()
+        },
+      )
+
+    assertEquals(stderr(), 0, status)
+    assertTrue(page, page.contains("Reported"))
+    assertEquals("waggleboard: serving http://127.0.0.1:$port/\n", out.toString(Charsets.UTF_8))
+    // Stopped once whileServing returned.
+    assertTrue(runCatching { Socket(InetAddress.getByName("127.0.0.1"), port).close() }.isFailure)
+  }
+
+  @Test
+  fun anAddressThatCannotBeWrittenStopsTheServer() {
+    relay.store(BuzzEvents.announcement())
+    val broken = PrintStream(object : OutputStream() { override fun write(b: Int) = throw IOException("pipe closed") }, true)
+    var served = false
+    val status =
+      Cli.run(
+        listOf("serve", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", keyFile(), "--port", "0"),
+        broken,
+        PrintStream(err, true, Charsets.UTF_8),
+        whileServing = { served = true },
+      )
+    assertEquals(1, status)
+    assertFalse(served)
+    assertTrue(stderr(), stderr().contains("could not write the address"))
+  }
+
+  @Test
+  fun aPortInUseExitsOneAndSaysWhy() {
+    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { taken ->
+      val status = run("serve", "--relay", relay.url, "--repo", "${REPO.owner}:${REPO.id}", "--key-file", keyFile(), "--port", "${taken.localPort}")
+      assertEquals(1, status)
+      assertTrue(stderr(), stderr().contains("could not listen on 127.0.0.1:${taken.localPort}"))
+    }
   }
 
   private fun run(vararg args: String): Int =
