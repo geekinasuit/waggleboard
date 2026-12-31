@@ -159,4 +159,5 @@ rule ignoring untrusted statuses are shown by the fixture tests, not the demo.
 
 Questions for the operator are in the roadmap: which Buzz client you run and whether it pairs with our
 relay (O-1), hosting (O-2), tickets on waggleboard (O-3), agents (O-4), a Buzz plugin (O-5),
-channel-limited credentials (O-6) and which relay runs the schema's tests (O-7).
+channel-limited credentials (O-6) and which relay runs the schema's tests (O-7). Later decisions are in the
+roadmap's register: O-4 is answered (D-14), and pairing is deferred (D-6 as amended, D-16).

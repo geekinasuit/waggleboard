@@ -11,8 +11,8 @@ Each milestone is a demoable increment with its own ticket and definition of don
 |---|---|---|---|
 | M1 | Read-only board of one repository, on the user's machine | D-4, D-5, D-6, O-1 | code merged (fb91c5bf); demo pending (#11) |
 | M2 | The relay tests a status write needs: the schema's tests 1 and 4 (status part) and the `maintainers` tag | M1's relay access; TLS on our relay for test 4 (D-16) | planned ([route](2026-12-31-route-to-agent-demo.md)) |
-| M3 | Change state from the CLI and the board, by a person or an agent: `move`, buttons per state, the trust check, who moved a card; agent setup and how-to. Ends in the agent demo | M2, D-14, D-15, O-8 | planned ([route](2026-12-31-route-to-agent-demo.md)) |
-| M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up"; first the schema's relay tests 2, 3 and 5 | M3; a relay with private-repository hiding (O-7) | planned |
+| M3 | Change state from the CLI and the board, by a person or an agent: `move`, buttons per state, the trust check, who moved a card; agent setup and how-to. Ends in the agent demo | M2's test 1 and maintainers check to start; all of M2 before `move` publishes; D-14, D-15, O-8 | planned ([route](2026-12-31-route-to-agent-demo.md)) |
+| M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up"; first the revision parts of the schema's relay tests 1 and 4, and tests 2, 3 and 5 | M3; a relay with private-repository hiding (O-7) | planned |
 | M5 | Agent access beyond the CLI: an agent tool over the same API | M4 | planned |
 | M6 | Manual card order; first the schema's relay test 6 | M3; test 6 passing | planned |
 | M7 | Hosting, a Buzz plugin, a tickets backend | O-2, O-3, O-5 | questions only |
@@ -66,8 +66,9 @@ Each milestone is a demoable increment with its own ticket and definition of don
   some other path issues narrower tokens is unchecked.
 - **O-7. Which relay runs M4's relay tests?** The schema's test 2 needs private-repository hiding, which our relay's
   Buzz from 2026-09-19 lacks; it arrived on 2026-12-09. Either upgrade geekinasuit's relay (an infra
-  change), or run those tests on a throwaway relay at a newer Buzz. (Before D-17 cut M2 to the status
-  tests, this was M2's question.)
+  change), or run those tests on a throwaway relay at a newer Buzz. A throwaway relay shows only that
+  the schema works on newer Buzz: revisions on our relay also need its upgrade, because its Buzz
+  fetches by `a` unreliably (R-9). (Before D-17 cut M2 to the status tests, this was M2's question.)
 - **O-8. A state for "waiting on a person"?** A ticket may need a review, a clarification, or an action
   only a person can take. The fixed states have no column for that; In review covers part of it.
   Recommendation: no new state for now. Deferring is cheap: a reader that does not know a state shows

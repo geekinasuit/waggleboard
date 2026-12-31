@@ -90,4 +90,4 @@ CI=GitHub Actions, can't reach tailnet→relay tests there use a fake relay only
 real-relay tests by hand, before a release + for demo; =schema plan's tests, before any code that writes; narrowed by roadmap D-17: each kind of write waits for tests about what it writes
 
 §NOTDECIDED
-in roadmap: which Buzz client operator runs + does it pair w/ ourrelay(O-1), hosting(O-2), tickets on waggleboard(O-3), agents(O-4), Buzz plugin(O-5), channel-limited credentials(O-6), which relay runs schema's tests(O-7)
+in roadmap: which Buzz client operator runs + does it pair w/ ourrelay(O-1), hosting(O-2), tickets on waggleboard(O-3), agents(O-4), Buzz plugin(O-5), channel-limited credentials(O-6), which relay runs schema's tests(O-7); later decisions in roadmap register: O-4 answered(D-14), pairing deferred(D-6 as amended, D-16)

@@ -59,8 +59,8 @@ pairing with the Buzz app's signer (D-6 stays on key files), private repositorie
 The architecture plan (Testing) puts all of the schema plan's relay tests before any code that writes.
 This route narrows that rule (D-17): **each kind of write waits for the relay tests about what it
 writes, and code that writes waits for them before it first publishes to a live relay.** Status writes
-wait for tests 1 and 4 (status part) and the maintainers check below; revisions (M4) wait for tests 2,
-3 and 5; manual order (M6) waits for test 6. The status writer and publish code (steps 6 and 7) are
+wait for tests 1 and 4 (status part) and the maintainers check below; revisions (M4) wait for the
+revision parts of tests 1 and 4 and for tests 2, 3 and 5; manual order (M6) waits for test 6. The status writer and publish code (steps 6 and 7) are
 tested only against fixtures and the fake relay, so they may be built after test 1; `move` (step 8) is
 the first code that publishes live, and waits for all of the probe.
 
@@ -73,14 +73,16 @@ The probe runs the schema plan's "Before writing" tests that a status write depe
 
 - **Test 1, status part.** The relay accepts statuses carrying `["wb","state",…]` and returns them
   unchanged. Needs no TLS. Gates the writer (step 6).
-- **The `maintainers` tag, waggleboard's half.** Publish it as above, and confirm waggleboard's reader
-  trusts a status signed by the listed key. Needs no TLS. Gates agent setup (step 9).
+- **The `maintainers` tag, waggleboard's half.** List the agent's key as above, publish a status signed
+  by it, and confirm waggleboard's reader trusts it. Needs no TLS, but needs the agent's key and its
+  relay membership first (step 4a's prerequisites, below). Gates the rest of agent setup (step 9).
 - **Test 4, status part, and the Buzz app's half of the maintainers check.** The Buzz app shows the
   matching Draft / Open / Done / Closed, including for a status signed by the listed maintainer. Needs
   TLS. Gates `move` and the page's buttons (step 8).
 
 Per the schema plan, a failure of test 1 reopens decisions A and B (D-1, D-2); a failure of test 4
-reopens B. Tests 2, 3 and 5 go to M4, test 6 to M6. Results go in `thoughts/shared/research/`.
+reopens B. The revision parts of tests 1 and 4, and tests 2, 3 and 5, go to M4; test 6 to M6. Results
+go in `thoughts/shared/research/`.
 
 ## Route
 
@@ -91,13 +93,13 @@ Each step leaves `bazel test //...` green.
 | 1 | M1: `serve`, HTTP API, HTML board, card link to Buzz | done (fb91c5bf) | – |
 | 2 | M1 demo with the operator; close #11 | demo | 1 |
 | 3 | TLS on our relay at `buzz.geekinasuit.com:3000`; clients moved to `wss://` | infra PR, operator-run | 2, or the demo moved to `wss://` |
-| 4a | Probe: test 1 and waggleboard's half of the maintainers check | manual + research PR | – |
+| 4a | Probe: test 1 and waggleboard's half of the maintainers check. First, the agent's key and its relay membership (operator-run) | manual + research PR | – |
 | 4b | Probe: test 4 and the Buzz app's half of the maintainers check | manual + research PR | 3 |
 | 5 | Write-path plan: status builder, publish, `move`, POST, page buttons, trust check, actor on card | plan PR | 4a, O-8 |
 | 6 | Status writer in core: kinds 1630–1633 with the `wb` state tag, signed in the JSON-encoder id form (D-12); fixture-tested and read back by the core | PR | 5 |
 | 7 | Publish in relay: send, wait for the relay's OK, fail loudly on refusal; fake-relay tests | PR | 6 |
 | 8 | `waggleboard move`, POST on the API, buttons on the card, the trust check, actor on the card; whole-process test against the fake relay | PR | 7, 4b |
-| 9 | Agent setup: agent key, relay membership (operator-run), `maintainers` tag on the demo repository; a short agent how-to (commands, exit codes, the board's JSON) | ops + doc PR | 4a |
+| 9 | Agent setup: the `maintainers` tag on the demo repository, with the key from 4a; a short agent how-to (commands, exit codes, the board's JSON) | ops + doc PR | 4a |
 | 10 | The agent demo | demo | 8, 9 |
 
 Steps 2 and 4a can run in parallel, as can 6–7 and 9. Step 3 changes the relay's address scheme for
@@ -107,10 +109,10 @@ every client, so it lands after the M1 demo, or the demo uses `wss://`.
 
 Requirements it must meet or explicitly decline:
 
-- **A move that passes the trust check can still lose.** The newest `created_at` wins, and a tie goes
-  to the lowest id. A status in the same second can beat a new one, and an earlier status dated into
-  the future does. `move` needs a rule for its timestamp, or reads back and fails loudly when its
-  status did not win.
+- **A move that passes the trust check can still lose.** `move` dates its status by the schema's writer
+  rule 5: now, or one second after the newest trusted status, whichever is later. A status published
+  at the same moment by someone else can still win (newest `created_at`, then lowest id), so `move` also
+  reads back and fails loudly when its status did not win.
 - **POST on `serve` signs with the key `serve` was started with.** Local programs are not guarded
   (BoardServer's own documentation), so an agent on the same machine could move cards as the operator,
   and the card would name the operator. Address it, or accept it in writing.
