@@ -36,7 +36,7 @@ per schema plan: test 1 fails→reopens A+B(D-1 D-2); test 4 fails→reopens B; 
 | 3 | TLS on our relay at buzz.geekinasuit.com:3000; clients→wss:// | infra PR, operator-run | 2, or demo moved to wss:// |
 | 4a | probe: test 1 + waggleboard's half of maintainers check; first agent's key+its relay membership(operator-run) | manual+research PR | – |
 | 4b | probe: test 4 + Buzz app's half of maintainers check, w/ 4a's key+status | manual+research PR | 3, 4a |
-| 5 | write-path plan: status builder, publish, move, POST, page buttons, trust check, actor on card | plan PR | 4a, O-8 |
+| 5 | write-path plan: status builder, publish, move, POST, page buttons, trust check, actor on card | plan PR | 4a |
 | 6 | status writer in core: kinds 1630–1633 w/ wb state tag, signed JSON-encoder id form(D-12); fixture-tested+read back by core | PR | 5 |
 | 7 | publish in relay: send, wait for relay OK, fail loudly on refusal; fake-relay tests | PR | 6 |
 | 8 | `waggleboard move`, POST on API, card buttons, trust check, actor on card; whole-process test vs fake relay | PR | 7, 4b |
@@ -47,7 +47,7 @@ parallel: 2+4a; 6–7+9; step 3 changes relay address scheme for every client→
 §FOR_WRITE_PATH_PLAN [must meet or explicitly decline]
 move passing trust check can still lose: `move` dates status by schema writer rule 5(now, or 1s after newest trusted status, whichever later); status published same moment by someone else can still win(newest created_at, then lowest id)→`move` also reads back+fails loudly when its status didn't win
 POST on serve signs w/ key serve started with; local programs not guarded(BoardServer docs)→agent on same machine could move cards as operator, card would name operator; address|accept in writing
-O-8 state for "waiting on a person": answer before this plan(new state=schema addition)
+no "waiting on a person" state(D-18, answers O-8): plan uses fixed states
 
 §RISKS
 R-1 our relay's Buzz 2026-09-19 may treat statuses differently from December Buzz schema was checked against; step 4 shows it

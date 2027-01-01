@@ -7,7 +7,7 @@ living doc; started by 2026-12-11-architecture.md(#4); any PR that settles a dec
 |---|---|---|---|
 | M1 | read-only board of one repo, on user's machine | D-4 D-5 D-6 O-1 | code merged(fb91c5bf); demo pending(#11) |
 | M2 | relay tests a status write needs: schema tests 1+4(status part)+`maintainers` tag | M1's relay access; TLS on our relay for test 4(D-16) | planned(2026-12-31-route-to-agent-demo.md) |
-| M3 | change state from CLI+board, by person or agent: `move`, button per state, trust check, who moved card; agent setup+how-to; ends in agent demo | M2's test 1+maintainers check to start; all of M2 before `move` publishes; D-14 D-15 O-8 | planned(route plan) |
+| M3 | change state from CLI+board, by person or agent: `move`, button per state, trust check, who moved card; agent setup+how-to; ends in agent demo | M2's test 1+maintainers check to start; all of M2 before `move` publishes; D-14 D-15 | planned(route plan) |
 | M4 | links+edits: parent, blocked-by, title, body, labels; "what can I pick up"; first rest of schema relay tests 1+4(revisions, issue created w/ links) + tests 2 3 5 | M3; relay w/ private-repo hiding(O-7) | planned |
 | M5 | agent access beyond CLI: agent tool over same API | M4 | planned |
 | M6 | manual card order; first schema relay test 6 | M3; test 6 passing | planned |
@@ -33,6 +33,7 @@ living doc; started by 2026-12-11-architecture.md(#4); any PR that settles a dec
 | D-15 | waggleboard refuses to publish state change readers would ignore: `move`+board buttons check signing key(owner, maintainer or issue author) first, fail w/ fix named; card shows pubkey+role of status that put it in its column + when; no profile names | accepted 2026-12-31 | route to agent demo |
 | D-16 | TLS on our relay at same host+port buzz.geekinasuit.com:3000 before agent demo(Buzz app can save it as community); existing ws:// clients incl waggleboard --relay→wss://; infra change; waggleboard still signs w/ key file: pairing(D-6) out of scope | accepted 2026-12-31 | route to agent demo; O-1 |
 | D-17 | agent demo before links+edits: M2 cut to relay tests a status write needs, M3 takes M5's CLI slice, M4+M6 run own relay tests first; narrows architecture plan's rule(all schema relay tests before any code that writes): each kind of write waits for tests about what it writes, before first publishing to live relay | accepted 2026-12-31 | route to agent demo; architecture Testing |
+| D-18 | no "waiting on a person" state for now: In review+To do cover it; can add later as schema addition, reader not knowing it shows card as To do; answers O-8 | accepted 2026-12-31 | O-8 |
 
 §OPEN
 O-1 which Buzz client does operator run + when can it pair w/ our relay? provider only in new Buzz app(block/buzz-app); app saves only wss://|https:// communities(src/features/communities/destination.ts); pairing refuses a relay not saved as community(credential_service/pairing.rs); our relay=ws://, TLS designed not enabled(infra docs/buzz-relay-admin.md)→pairing needs TLS on our relay at SAME host+port buzz.geekinasuit.com:3000(other address→new empty community); app vs our relay's Buzz 2026-09-19 also unknown; until both settled M1 uses operator's own key; TLS chosen(D-16); open until live + app shown to work w/ our relay
@@ -42,7 +43,7 @@ O-4 answered by D-14: agents listed as maintainers(alternative was schema rule t
 O-5 Buzz app plugin: board inside Buzz; plugin API=preview, not sandboxed, read-only; app stops showing an issue at 500 related events incl our revs
 O-6 channel-limited credentials: schema tests include one; at both revisions every NIP-42 login gets every scope(buzz-auth/src/lib.rs)→test probably moot; other paths issuing narrower tokens unchecked
 O-7 which relay runs M4's relay tests? schema test 2 needs private-repo hiding, absent in our relay's Buzz 2026-09-19(arrived 2026-12-09); upgrade geekinasuit relay(infra change)|run those tests on throwaway relay at newer Buzz; throwaway relay shows only schema works on newer Buzz: revisions on our relay also need its upgrade(its Buzz fetches by `a` unreliably, R-9); (was M2's question before D-17 cut M2 to status tests)
-O-8 state for "waiting on a person"? ticket may need review|clarification|action only a person can take; fixed states have no column, In review covers part; rec: no new state for now; deferring cheap: reader not knowing a state shows kind 1630 status's card as To do(schema Workflow states; core `stateOf`); answer before write-path plan(new state=schema addition)
+O-8 state for "waiting on a person"? answered by D-18: not for now(ticket may need review|clarification|action only a person can take; In review covers part; deferring cheap: reader not knowing a state shows kind 1630 status's card as To do(schema Workflow states; core `stateOf`))
 
 §RISKS
 R-1 schema checked vs Buzz Dec, our relay runs Sept; 1619 accepted in both; rest rechecked before the write depending on it: status writes M2, revisions M4, order M6

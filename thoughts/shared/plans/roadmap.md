@@ -11,7 +11,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 |---|---|---|---|
 | M1 | Read-only board of one repository, on the user's machine | D-4, D-5, D-6, O-1 | code merged (fb91c5bf); demo pending (#11) |
 | M2 | The relay tests a status write needs: the schema's tests 1 and 4 (status part) and the `maintainers` tag | M1's relay access; TLS on our relay for test 4 (D-16) | planned ([route](2026-12-31-route-to-agent-demo.md)) |
-| M3 | Change state from the CLI and the board, by a person or an agent: `move`, buttons per state, the trust check, who moved a card; agent setup and how-to. Ends in the agent demo | M2's test 1 and maintainers check to start; all of M2 before `move` publishes; D-14, D-15, O-8 | planned ([route](2026-12-31-route-to-agent-demo.md)) |
+| M3 | Change state from the CLI and the board, by a person or an agent: `move`, buttons per state, the trust check, who moved a card; agent setup and how-to. Ends in the agent demo | M2's test 1 and maintainers check to start; all of M2 before `move` publishes; D-14, D-15 | planned ([route](2026-12-31-route-to-agent-demo.md)) |
 | M4 | Links and edits: parent, blocked-by, title, body, labels; "what can I pick up"; first the rest of the schema's relay tests 1 and 4 (revisions, and an issue created with links), and tests 2, 3 and 5 | M3; a relay with private-repository hiding (O-7) | planned |
 | M5 | Agent access beyond the CLI: an agent tool over the same API | M4 | planned |
 | M6 | Manual card order; first the schema's relay test 6 | M3; test 6 passing | planned |
@@ -38,6 +38,7 @@ Each milestone is a demoable increment with its own ticket and definition of don
 | D-15 | Waggleboard refuses to publish a state change its readers would ignore: `move` and the board's buttons check the signing key (owner, maintainer or the issue's author) first, and fail with the fix named. A card shows the pubkey and role of the status that put it in its column, and when; no profile names | accepted 2026-12-31 | route to the agent demo |
 | D-16 | TLS on our relay at the same host and port, `buzz.geekinasuit.com:3000`, before the agent demo, so the Buzz app can save it as a community; existing `ws://` clients, waggleboard's `--relay` included, move to `wss://`. An infra change. Waggleboard still signs with a key file: pairing (D-6) stays out of scope | accepted 2026-12-31 | route to the agent demo; O-1 |
 | D-17 | The agent demo comes before links and edits: M2 is cut to the relay tests a status write needs, M3 takes in M5's CLI slice, M4 and M6 run their own relay tests first. This narrows the architecture plan's rule that all of the schema's relay tests come before any code that writes: each kind of write waits for the tests about what it writes, before it first publishes to a live relay | accepted 2026-12-31 | route to the agent demo; architecture, Testing |
+| D-18 | No state for "waiting on a person" for now: In review and To do cover it. One can be added later as a schema addition; a reader that does not know it shows the card as To do. Answers O-8 | accepted 2026-12-31 | O-8 |
 
 ## Open questions
 
@@ -69,11 +70,10 @@ Each milestone is a demoable increment with its own ticket and definition of don
   change), or run those tests on a throwaway relay at a newer Buzz. A throwaway relay shows only that
   the schema works on newer Buzz: revisions on our relay also need its upgrade, because its Buzz
   fetches by `a` unreliably (R-9). (Before D-17 cut M2 to the status tests, this was M2's question.)
-- **O-8. A state for "waiting on a person"?** A ticket may need a review, a clarification, or an action
-  only a person can take. The fixed states have no column for that; In review covers part of it.
-  Recommendation: no new state for now. Deferring is cheap: a reader that does not know a state shows
-  a kind 1630 status's card as To do (schema, Workflow states; the core's `stateOf`). Answer before
-  the write-path plan, since a new state is a schema addition.
+- **O-8. A state for "waiting on a person"?** Answered by D-18: not for now. (A ticket may need a
+  review, a clarification, or an action only a person can take; In review covers part of it. Deferring
+  is cheap: a reader that does not know a state shows a kind 1630 status's card as To do (schema,
+  Workflow states; the core's `stateOf`).)
 
 ## Risks
 
