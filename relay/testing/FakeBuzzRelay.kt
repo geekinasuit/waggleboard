@@ -48,6 +48,12 @@ import org.java_websocket.server.WebSocketServer
  *   short, or empty, while older matching events are stored.
  * - A failed query (handlers/req.rs): EOSE, as if the page were complete. See [failQueries].
  *
+ * Publishing (EVENT) is not copied from Buzz; its handler was not read. Here an event is answered
+ * with NIP-01's `OK`: refused with `auth-required: not authenticated` before login, `invalid: …` when
+ * it is not an event or its id (NIP-01's form) or signature fails, the test's message after
+ * [refuseEvents]; otherwise stored and accepted. An addressable event does not replace an older one
+ * here, as Buzz's does; readers take the newest anyway.
+ *
  * Not checked against Buzz: Buzz verifies a login's challenge, relay URL, time and signature in its
  * buzz-auth crate, which was not read. This fake requires the challenge and the exact [url] in the
  * login's tags and a valid signature, and has no time window. A key refused as a non-member may try
@@ -80,6 +86,7 @@ class FakeBuzzRelay(
   @Volatile private var failingKinds: Set<Long>? = null
   @Volatile private var eoseWithheld = false
   @Volatile private var hangsUp = false
+  @Volatile private var eventRefusal: String? = null
 
   /** A REQ from a logged-in client, as it was sent. */
   data class Req(val subscriptionId: String, val filters: List<JsonElement>)
@@ -161,6 +168,14 @@ class FakeBuzzRelay(
     hangsUp = true
   }
 
+  /** Answer every later valid EVENT from a logged-in client with `OK false message`, storing nothing. */
+  fun refuseEvents(message: String) {
+    eventRefusal = message
+  }
+
+  /** Every event held: stored by the test or published and accepted. */
+  fun events(): List<NostrEvent> = stored.values.toList()
+
   /** Every REQ from a logged-in client, in the order they came: refused and failed ones too. */
   fun requests(): List<Req> = received.toList()
 
@@ -180,6 +195,7 @@ class FakeBuzzRelay(
           request(conn, session, subscriptionId, frame.drop(2))
         }
         "CLOSE" -> Unit
+        "EVENT" -> publish(conn, session, frame[1].toString())
         else -> fail(conn, null, "unsupported message ${frame[0]}")
       }
     } catch (e: Exception) {
@@ -211,6 +227,24 @@ class FakeBuzzRelay(
               null
             }
           }
+      }
+    val ok = buildJsonArray {
+      add(JsonPrimitive("OK"))
+      add(JsonPrimitive(event?.id ?: ""))
+      add(JsonPrimitive(verdict == null))
+      add(JsonPrimitive(verdict ?: ""))
+    }
+    conn.send(ok.toString())
+  }
+
+  private fun publish(conn: WebSocket, session: Session, eventText: String) {
+    val event = parseEvent(eventText)
+    val verdict =
+      when {
+        event == null -> "invalid: not an event"
+        session.login !is Login.Authenticated -> "auth-required: not authenticated"
+        !event.verify() -> "invalid: bad id or signature"
+        else -> eventRefusal ?: null.also { stored.putIfAbsent(event.id, event) }
       }
     val ok = buildJsonArray {
       add(JsonPrimitive("OK"))

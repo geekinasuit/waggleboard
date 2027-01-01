@@ -4,6 +4,7 @@ import com.geekinasuit.agency.nostr.AuthResult
 import com.geekinasuit.agency.nostr.ConnectResult
 import com.geekinasuit.agency.nostr.NostrEvent
 import com.geekinasuit.agency.nostr.NostrFilter
+import com.geekinasuit.agency.nostr.PublishResult
 import com.geekinasuit.agency.nostr.RelayConfig
 import com.geekinasuit.agency.nostr.RelayConnection
 import com.geekinasuit.agency.nostr.RelayMessage
@@ -318,6 +319,38 @@ class FakeBuzzRelayTest {
     assertEquals(SubscribeResult.Sent, conn.subscribe("gone", listOf(NostrFilter(kinds = listOf(1621))), TIMEOUT))
     assertEquals(null, conn.receive(TIMEOUT))
     assertTrue(conn.hasFailed())
+  }
+
+  // Publishing
+
+  @Test
+  fun aPublishedEventIsStoredAndServed() {
+    val issue = BuzzEvents.issue("Published")
+    val conn = loggedIn()
+    assertEquals(PublishResult.Accepted, conn.publish(issue, TIMEOUT))
+    assertEquals(listOf(issue), relay.events())
+    assertEquals(Answer(listOf(issue)), fetch(conn, NostrFilter(kinds = listOf(1621))))
+  }
+
+  @Test
+  fun anEventBeforeLoginIsRefused() {
+    assertEquals(PublishResult.Rejected("auth-required: not authenticated"), connect(OWNER).publish(BuzzEvents.issue("Early"), TIMEOUT))
+    assertEquals(emptyList<NostrEvent>(), relay.events())
+  }
+
+  @Test
+  fun anEventWithABadSignatureIsRefused() {
+    val issue = BuzzEvents.issue("Forged")
+    val forged = issue.copy(sig = issue.sig.dropLast(1) + if (issue.sig.last() == '0') "1" else "0")
+    assertEquals(PublishResult.Rejected("invalid: bad id or signature"), loggedIn().publish(forged, TIMEOUT))
+    assertEquals(emptyList<NostrEvent>(), relay.events())
+  }
+
+  @Test
+  fun aRelayCanRefuseEvents() {
+    relay.refuseEvents("blocked: not here")
+    assertEquals(PublishResult.Rejected("blocked: not here"), loggedIn().publish(BuzzEvents.issue("Refused"), TIMEOUT))
+    assertEquals(emptyList<NostrEvent>(), relay.events())
   }
 
   // The wire
