@@ -97,7 +97,7 @@ Each step leaves `bazel test //...` green.
 | 3 | TLS on our relay at `buzz.geekinasuit.com:3000`; clients moved to `wss://` | infra PR, operator-run | 2, or the demo moved to `wss://` |
 | 4a | Probe: test 1 and waggleboard's half of the maintainers check. First, the agent's key and its relay membership (operator-run) | manual + research PR | – |
 | 4b | Probe: test 4 and the Buzz app's half of the maintainers check, with 4a's key and status | manual + research PR | 3, 4a |
-| 5 | Write-path plan: status builder, publish, `move`, POST, page buttons, trust check, actor on card | plan PR | 4a, O-8 |
+| 5 | Write-path plan: status builder, publish, `move`, POST, page buttons, trust check, actor on card | plan PR | 4a |
 | 6 | Status writer in core: kinds 1630–1633 with the `wb` state tag, signed in the JSON-encoder id form (D-12); fixture-tested and read back by the core | PR | 5 |
 | 7 | Publish in relay: send, wait for the relay's OK, fail loudly on refusal; fake-relay tests | PR | 6 |
 | 8 | `waggleboard move`, POST on the API, buttons on the card, the trust check, actor on the card; whole-process test against the fake relay | PR | 7, 4b |
@@ -118,8 +118,7 @@ Requirements it must meet or explicitly decline:
 - **POST on `serve` signs with the key `serve` was started with.** Local programs are not guarded
   (BoardServer's own documentation), so an agent on the same machine could move cards as the operator,
   and the card would name the operator. Address it, or accept it in writing.
-- **O-8, a state for "waiting on a person".** Answer it before this plan, since a new state is a
-  schema addition.
+- **No state for "waiting on a person"** (D-18, answering O-8): the plan uses the fixed states.
 
 ## Risks on this route
 
